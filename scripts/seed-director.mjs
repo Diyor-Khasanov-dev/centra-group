@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { MongoClient } from "mongodb";
-import { directorUsername, hashPassword, verifyPassword } from "../lib/director.mjs";
+import { directorAccountId, initialDirectorUsername, hashPassword, verifyPassword } from "../lib/director.mjs";
 
 const { MONGODB_URI, MONGODB_DB, DIRECTOR_PASSWORD } = process.env;
 if (!MONGODB_URI || !MONGODB_DB || !DIRECTOR_PASSWORD) {
@@ -19,7 +19,7 @@ try {
   await db.collection("login_windows").createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 });
 
   const accounts = db.collection("accounts");
-  const existing = await accounts.findOne({ _id: directorUsername });
+  const existing = await accounts.findOne({ _id: directorAccountId });
 
   if (existing && await verifyPassword(DIRECTOR_PASSWORD, existing.passwordHash)) {
     console.log("Director account already provisioned.");
@@ -30,12 +30,12 @@ try {
     };
     if (existing) {
       const result = await accounts.updateOne(
-        { _id: directorUsername, sessionVersion: existing.sessionVersion },
+        { _id: directorAccountId, sessionVersion: existing.sessionVersion },
         { $set: credentials },
       );
       if (!result.matchedCount) throw new Error("Director account changed during provisioning.");
     } else {
-      await accounts.insertOne({ _id: directorUsername, ...credentials });
+      await accounts.insertOne({ _id: directorAccountId, username: initialDirectorUsername, ...credentials });
     }
     console.log("Director account provisioned.");
   }

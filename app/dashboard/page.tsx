@@ -1,14 +1,14 @@
 import { redirect } from "next/navigation";
-import { hasDirectorSession } from "@/lib/session";
+import { getDirectorSession } from "@/lib/session";
 
-export const metadata = { title: "Dashboard | Centra Group" };
+export const metadata = { title: "Dashboard | Dargoh Residence" };
 
 export default async function Dashboard() {
-  if (!(await hasDirectorSession())) redirect("/");
+  if (!(await getDirectorSession())) redirect("/");
 
   return (
-    <main className="dashboard">
+    <div className="dashboard-greeting">
       <h1>Hello, Director.</h1>
-    </main>
+    </div>
   );
 }

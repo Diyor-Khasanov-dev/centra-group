@@ -1,9 +1,10 @@
 import "server-only";
 
 import { errors, jwtVerify, SignJWT } from "jose";
+import { cache } from "react";
 import { cookies } from "next/headers";
 import { authCollections } from "./database";
-import { directorUsername } from "./director.mjs";
+import { directorAccountId } from "./director.mjs";
 
 const issuer = "centra-group";
 const audience = "centra-director";
@@ -24,7 +25,7 @@ export async function createSession(sessionVersion: string) {
     .setProtectedHeader({ alg: "HS256", typ: "JWT" })
     .setIssuer(issuer)
     .setAudience(audience)
-    .setSubject(directorUsername)
+    .setSubject(directorAccountId)
     .setIssuedAt()
     .setExpirationTime(`${sessionLifetime}s`)
     .sign(signingKey());
@@ -38,9 +39,9 @@ export async function createSession(sessionVersion: string) {
   });
 }
 
-export async function hasDirectorSession() {
+export const getDirectorSession = cache(async () => {
   const token = (await cookies()).get(cookieName)?.value;
-  if (!token) return false;
+  if (!token) return null;
 
   try {
     const { payload } = await jwtVerify(token, signingKey(), {
@@ -53,19 +54,19 @@ export async function hasDirectorSession() {
     });
 
     if (
-      payload.sub !== directorUsername ||
+      payload.sub !== directorAccountId ||
       typeof payload.sessionVersion !== "string"
     ) {
-      return false;
+      return null;
     }
 
     const { accounts } = authCollections();
-    return Boolean(await accounts.findOne(
-      { _id: directorUsername, sessionVersion: payload.sessionVersion },
-      { projection: { _id: 1 } },
-    ));
+    return await accounts.findOne(
+      { _id: directorAccountId, sessionVersion: payload.sessionVersion },
+      { projection: { username: 1, sessionVersion: 1 } },
+    );
   } catch (error) {
-    if (error instanceof errors.JOSEError) return false;
+    if (error instanceof errors.JOSEError) return null;
     throw error;
   }
-}
+});
