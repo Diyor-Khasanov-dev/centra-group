@@ -1,9 +1,14 @@
 import { redirect } from "next/navigation";
-import { getDirectorSession } from "@/lib/session";
+import { getLocale } from "@/lib/locale";
+import { messages } from "@/lib/messages";
+import { getSession } from "@/lib/session";
+import { LanguageSwitch } from "./language-switch";
 import { LoginForm } from "./login-form";
 
 export default async function Home() {
-  if (await getDirectorSession()) redirect("/dashboard");
+  if (await getSession()) redirect("/dashboard");
+  const locale = await getLocale();
+  const t = messages[locale];
 
   return (
     <main className="login">
@@ -16,11 +21,14 @@ export default async function Home() {
       <section className="signin-panel" aria-labelledby="signin-heading">
         <div className="signin-content">
           <header>
-            <p className="portal-label">Director portal</p>
-            <h1 id="signin-heading">Sign in</h1>
-            <p className="intro">Enter your credentials to access the dashboard.</p>
+            <div className="signin-toolbar">
+              <p className="portal-label">{t.portal}</p>
+              <LanguageSwitch locale={locale} />
+            </div>
+            <h1 id="signin-heading">{t.signIn}</h1>
+            <p className="intro">{t.welcome}</p>
           </header>
-          <LoginForm />
+          <LoginForm locale={locale} />
         </div>
       </section>
     </main>

@@ -5,41 +5,32 @@ import { authCollections } from "@/lib/database";
 import { directorAccountId, initialDirectorUsername, isValidUsername, normalizeUsername, verifyPassword } from "@/lib/director.mjs";
 import { allowAuthAttempt } from "@/lib/auth-attempts";
 import { createSession } from "@/lib/session";
+import { isWorkerRole, workerStatus } from "@/lib/workers";
+import { type MessageKey } from "@/lib/messages";
 
-const invalidCredentials = "The username or password is incorrect.";
-
-export async function signIn(_previous: string, form: FormData): Promise<string> {
-  const username = form.get("username");
+export async function signIn(_previous: MessageKey | "", form: FormData): Promise<MessageKey> {
+  const rawUsername = form.get("username");
   const password = form.get("password");
   if (
-    typeof username !== "string" ||
-    !isValidUsername(normalizeUsername(username)) ||
-    typeof password !== "string" ||
-    password.length === 0 ||
-    password.length > 256
-  ) {
-    return invalidCredentials;
-  }
+    typeof rawUsername !== "string" || !isValidUsername(normalizeUsername(rawUsername)) ||
+    typeof password !== "string" || !password || password.length > 256
+  ) return "invalidLogin";
 
+  const username = normalizeUsername(rawUsername);
   try {
     const { accounts } = authCollections();
-    const account = await accounts.findOne({ _id: directorAccountId });
-    if (!account || (account.username ?? initialDirectorUsername) !== normalizeUsername(username)) {
-      return invalidCredentials;
-    }
+    const account = await accounts.findOne(username === initialDirectorUsername
+      ? { _id: directorAccountId, $or: [{ username }, { username: { $exists: false } }] }
+      : { username });
+    if (!account || !(await allowAuthAttempt("signin", account._id))) return "invalidLogin";
+    if (!(await verifyPassword(password, account.passwordHash))) return "invalidLogin";
+    if (account._id !== directorAccountId &&
+      (!isWorkerRole(account.role) || workerStatus(account) !== "active")) return "invalidLogin";
 
-    if (!(await allowAuthAttempt("signin"))) {
-      return "Too many sign-in attempts. Try again in a few minutes.";
-    }
-
-    if (!(await verifyPassword(password, account.passwordHash))) {
-      return invalidCredentials;
-    }
-
-    await createSession(account.sessionVersion);
+    await createSession(account._id, account.sessionVersion);
   } catch (error) {
-    console.error("Director sign-in failed", error instanceof Error ? error.name : "Unknown error");
-    return "Sign-in is temporarily unavailable. Try again later.";
+    console.error("Sign-in failed", error instanceof Error ? error.name : "Unknown error");
+    return "signInUnavailable";
   }
 
   redirect("/dashboard");

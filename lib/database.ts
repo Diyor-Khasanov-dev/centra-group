@@ -1,10 +1,17 @@
 import "server-only";
 
 import { MongoClient } from "mongodb";
+import type { WorkerRole } from "./workers";
 
-type Account = {
+export type Account = {
   _id: string;
   username?: string;
+  fullName?: string;
+  role?: WorkerRole;
+  startDate?: string;
+  endDate?: string | null;
+  blocked?: boolean;
+  revision?: number;
   passwordHash: string;
   sessionVersion: string;
 };

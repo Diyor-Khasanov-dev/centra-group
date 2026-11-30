@@ -19,6 +19,10 @@ try {
   await db.collection("login_windows").createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 });
 
   const accounts = db.collection("accounts");
+  await accounts.createIndex({ username: 1 }, {
+    unique: true,
+    partialFilterExpression: { username: { $type: "string" } },
+  });
   const existing = await accounts.findOne({ _id: directorAccountId });
 
   if (existing && await verifyPassword(DIRECTOR_PASSWORD, existing.passwordHash)) {

@@ -1,20 +1,24 @@
 import { redirect } from "next/navigation";
 import { initialDirectorUsername } from "@/lib/director.mjs";
-import { getDirectorSession } from "@/lib/session";
+import { getLocale } from "@/lib/locale";
+import { messages } from "@/lib/messages";
+import { getSession } from "@/lib/session";
 import { AccountSettings } from "./account-settings";
 
-export const metadata = { title: "Settings | Dargoh Residence" };
+export async function generateMetadata() {
+  return { title: messages[await getLocale()].settings };
+}
 
 export default async function SettingsPage() {
-  const session = await getDirectorSession();
+  const [session, locale] = await Promise.all([getSession(), getLocale()]);
   if (!session) redirect("/");
 
   return (
     <section aria-labelledby="settings-heading">
       <header className="dashboard-heading">
-        <h1 id="settings-heading">Settings</h1>
+        <h1 id="settings-heading">{messages[locale].settings}</h1>
       </header>
-      <AccountSettings username={session.username ?? initialDirectorUsername} />
+      <AccountSettings username={session.username ?? initialDirectorUsername} locale={locale} />
     </section>
   );
 }

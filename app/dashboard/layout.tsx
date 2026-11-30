@@ -1,8 +1,16 @@
 import { redirect } from "next/navigation";
-import { getDirectorSession } from "@/lib/session";
+import { getLocale } from "@/lib/locale";
+import { getSession } from "@/lib/session";
+import { LanguageSwitch } from "../language-switch";
 import { DashboardShell } from "./nav";
 
 export default async function DashboardLayout({ children }: Readonly<{ children: React.ReactNode }>) {
-  if (!(await getDirectorSession())) redirect("/");
-  return <DashboardShell>{children}</DashboardShell>;
+  const [session, locale] = await Promise.all([getSession(), getLocale()]);
+  if (!session) redirect("/");
+
+  return (
+    <DashboardShell locale={locale} role={session.role} languageSwitch={<LanguageSwitch locale={locale} />}>
+      {children}
+    </DashboardShell>
+  );
 }

@@ -1,0 +1,109 @@
+"use client";
+
+import Link from "next/link";
+import { useActionState, useState } from "react";
+import { messages, type Locale } from "@/lib/messages";
+import { workerRoles } from "@/lib/workers";
+import type { WorkerRecord } from "@/lib/worker-data";
+import { manageWorker, saveWorker } from "./actions";
+
+export function WorkerForm({ locale, worker, today }: { locale: Locale; worker?: WorkerRecord; today: string }) {
+  const t = messages[locale];
+  const [state, action, pending] = useActionState(saveWorker, {});
+  const [ongoing, setOngoing] = useState(!worker?.endDate);
+  const [start, setStart] = useState(worker?.startDate ?? today);
+  const [end, setEnd] = useState(worker?.endDate ?? "");
+  const [fullName, setFullName] = useState(worker?.fullName ?? "");
+  const [username, setUsername] = useState(worker?.username ?? "");
+  const [role, setRole] = useState<string>(worker?.role ?? "");
+
+  return (
+    <form action={action} className="account-panel worker-form" aria-busy={pending}>
+      {worker && <><input type="hidden" name="id" value={worker._id} /><input type="hidden" name="revision" value={worker.revision} /></>}
+      <div className="setting-row">
+        <label htmlFor="full-name">{t.fullName}</label>
+        <input id="full-name" name="fullName" value={fullName} onChange={(e) => setFullName(e.target.value)}
+          required minLength={2} maxLength={120} />
+      </div>
+      <div className="setting-row">
+        <label htmlFor="worker-role">{t.role}</label>
+        <select id="worker-role" name="role" required value={role} onChange={(e) => setRole(e.target.value)}>
+          <option value="" disabled>{t.role}</option>
+          {workerRoles.map((option) => <option key={option} value={option}>{t[option]}</option>)}
+        </select>
+      </div>
+      <div className="setting-row">
+        <label htmlFor="worker-username">{t.username}</label>
+        <input id="worker-username" name="username" autoComplete="off" autoCapitalize="none" spellCheck={false}
+          value={username} onChange={(e) => setUsername(e.target.value)} required minLength={3} maxLength={64} />
+      </div>
+      <div className="setting-row">
+        <label htmlFor="worker-password">{worker ? t.newPassword : t.initialPassword}</label>
+        <div className="field">
+          <input id="worker-password" name="password" type="password" required={!worker} minLength={12}
+            maxLength={256} autoComplete="new-password"
+            aria-describedby={worker ? "worker-password-hint" : undefined} />
+          {worker && <p id="worker-password-hint" className="field-help">{t.resetHint}</p>}
+        </div>
+      </div>
+      <div className="setting-row">
+        <label htmlFor="start-date">{t.startDate}</label>
+        <input id="start-date" name="startDate" type="date" value={start} onChange={(e) => setStart(e.target.value)} required />
+      </div>
+      <div className="setting-row">
+        <span className="worker-label">{t.endDate}</span>
+        <div className="field">
+          <label className="worker-checkbox">
+            <input name="ongoing" type="checkbox" checked={ongoing} onChange={(e) => setOngoing(e.target.checked)} /> {t.ongoing}
+          </label>
+          {!ongoing && <input name="endDate" type="date" aria-label={t.endDate} min={start} value={end} onChange={(e) => setEnd(e.target.value)} required />}
+          <p className="field-help">{t.employmentHint}</p>
+        </div>
+      </div>
+      {state.error && <p className="form-error worker-form-error" role="alert">{t[state.error]}</p>}
+      <div className="account-actions">
+        <Link href="/dashboard/workers" className="button-link button-secondary">{t.cancel}</Link>
+        <button type="submit" className="button-primary" disabled={pending}>{pending ? t.saving : t.save}</button>
+      </div>
+    </form>
+  );
+}
+
+export function WorkerAccess({ locale, worker }: { locale: Locale; worker: WorkerRecord }) {
+  const t = messages[locale];
+  const [state, action, pending] = useActionState(manageWorker, {});
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
+
+  return (
+    <form action={action} className="account-panel worker-access" aria-busy={pending}>
+      <input type="hidden" name="id" value={worker._id} />
+      <input type="hidden" name="revision" value={worker.revision} />
+      {confirmingDelete && <p className="worker-confirm" id="delete-warning">{t.confirmDelete}</p>}
+      <div className="account-actions">
+        {confirmingDelete ? (
+          <>
+            <button key="cancel-delete" type="button" className="button-secondary" disabled={pending}
+              onClick={(event) => {
+                event.preventDefault();
+                setConfirmingDelete(false);
+              }}>{t.cancel}</button>
+            <button key="confirm-delete" type="submit" name="operation" value="delete" className="button-secondary button-danger"
+              disabled={pending} aria-describedby="delete-warning">{t.deleteWorker}</button>
+          </>
+        ) : (
+          <>
+            <button key="toggle-access" type="submit" name="operation" value={worker.blocked ? "unblock" : "block"} className="button-secondary" disabled={pending}>
+              {worker.blocked ? t.unblock : t.block}
+            </button>
+            <button key="ask-delete" type="button" className="button-secondary button-danger" disabled={pending}
+              onClick={(event) => {
+                event.preventDefault();
+                setConfirmingDelete(true);
+              }}>{t.deleteWorker}</button>
+          </>
+        )}
+      </div>
+      {state.error && <p className="form-error worker-form-error" role="alert">{t[state.error]}</p>}
+    </form>
+  );
+}
