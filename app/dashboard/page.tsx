@@ -7,7 +7,7 @@ export default async function Dashboard() {
   if (!(await getDirectorSession())) redirect("/");
 
   return (
-    <div className="dashboard-greeting">
+    <div className="dashboard-heading">
       <h1>Hello, Director.</h1>
     </div>
   );

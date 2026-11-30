@@ -30,5 +30,7 @@ export function authCollections() {
   return {
     accounts: db.collection<Account>("accounts"),
     loginWindows: db.collection<LoginWindow>("login_windows"),
+    // Session revocations share the existing expiresAt TTL index.
+    revocations: db.collection<{ _id: string; expiresAt: Date }>("login_windows"),
   };
 }

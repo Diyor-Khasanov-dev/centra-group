@@ -1,5 +1,6 @@
 import "server-only";
 
+import { createHash, randomUUID } from "node:crypto";
 import { errors, jwtVerify, SignJWT } from "jose";
 import { cache } from "react";
 import { cookies } from "next/headers";
@@ -11,6 +12,7 @@ const audience = "centra-director";
 const sessionLifetime = 60 * 60 * 8;
 const secure = process.env.NODE_ENV === "production";
 const cookieName = secure ? "__Host-centra_session" : "centra_session";
+const cookieOptions = { httpOnly: true, secure, sameSite: "lax", path: "/" } as const;
 
 function signingKey() {
   const value = process.env.JWT_SECRET;
@@ -26,23 +28,15 @@ export async function createSession(sessionVersion: string) {
     .setIssuer(issuer)
     .setAudience(audience)
     .setSubject(directorAccountId)
+    .setJti(randomUUID())
     .setIssuedAt()
     .setExpirationTime(`${sessionLifetime}s`)
     .sign(signingKey());
 
-  (await cookies()).set(cookieName, token, {
-    httpOnly: true,
-    secure,
-    sameSite: "lax",
-    path: "/",
-    maxAge: sessionLifetime,
-  });
+  (await cookies()).set(cookieName, token, { ...cookieOptions, maxAge: sessionLifetime });
 }
 
-export const getDirectorSession = cache(async () => {
-  const token = (await cookies()).get(cookieName)?.value;
-  if (!token) return null;
-
+async function verifyDirectorToken(token: string) {
   try {
     const { payload } = await jwtVerify(token, signingKey(), {
       algorithms: ["HS256"],
@@ -55,18 +49,53 @@ export const getDirectorSession = cache(async () => {
 
     if (
       payload.sub !== directorAccountId ||
-      typeof payload.sessionVersion !== "string"
+      typeof payload.sessionVersion !== "string" ||
+      typeof payload.exp !== "number"
     ) {
       return null;
     }
 
-    const { accounts } = authCollections();
-    return await accounts.findOne(
-      { _id: directorAccountId, sessionVersion: payload.sessionVersion },
-      { projection: { username: 1, sessionVersion: 1 } },
-    );
+    const signature = Buffer.from(token.split(".")[2], "base64url");
+    return {
+      sessionVersion: payload.sessionVersion,
+      expiresAt: new Date(payload.exp * 1000),
+      revocationId: `revoked:${createHash("sha256").update(signature).digest("hex")}`,
+    };
   } catch (error) {
     if (error instanceof errors.JOSEError) return null;
     throw error;
   }
+}
+
+export const getDirectorSession = cache(async () => {
+  const token = (await cookies()).get(cookieName)?.value;
+  const verified = token && await verifyDirectorToken(token);
+  if (!verified) return null;
+
+  const { accounts, revocations } = authCollections();
+  const [account, revoked] = await Promise.all([
+    accounts.findOne(
+      { _id: directorAccountId, sessionVersion: verified.sessionVersion },
+      { projection: { username: 1, sessionVersion: 1 } },
+    ),
+    revocations.findOne({ _id: verified.revocationId }),
+  ]);
+  return revoked ? null : account;
 });
+
+export async function endDirectorSession() {
+  const cookieStore = await cookies();
+  const token = cookieStore.get(cookieName)?.value;
+  const verified = token && await verifyDirectorToken(token);
+
+  if (verified) {
+    const { revocations } = authCollections();
+    await revocations.updateOne(
+      { _id: verified.revocationId },
+      { $set: { expiresAt: verified.expiresAt } },
+      { upsert: true },
+    );
+  }
+
+  cookieStore.set(cookieName, "", { ...cookieOptions, maxAge: 0 });
+}

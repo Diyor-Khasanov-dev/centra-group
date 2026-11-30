@@ -7,7 +7,7 @@ import { authCollections } from "@/lib/database";
 import { hashPassword, initialDirectorUsername, isValidUsername, normalizeUsername, verifyPassword } from "@/lib/director.mjs";
 import { createSession, getDirectorSession } from "@/lib/session";
 
-type CredentialsState = { error?: string; savedUsername?: string };
+type CredentialsState = { error?: string; saved?: boolean };
 
 export async function updateCredentials(
   _previous: CredentialsState,
@@ -77,5 +77,5 @@ export async function updateCredentials(
     return { error: "Credentials couldn’t be updated. Try again later." };
   }
 
-  return { savedUsername: username };
+  return { saved: true };
 }
