@@ -399,3 +399,118 @@ button:disabled { cursor: wait; opacity: .75; }
   .sidebar-footer { margin-top: .5rem; }
   .account-summary > div, .setting-row { grid-template-columns: minmax(0, 1fr); }
 }
+
+.sidebar-profile {
+  display: flex;
+  align-items: center;
+  gap: .65rem;
+  min-height: 2.75rem;
+  margin-block: .45rem;
+  padding: .35rem .65rem;
+  border-radius: .45rem;
+  font-size: .9rem;
+  font-weight: 600;
+}
+
+.sidebar-profile:hover, .sidebar-profile[aria-current="page"] { background: rgb(255 255 255 / 15%); }
+
+.profile-avatar {
+  display: grid;
+  flex: none;
+  width: 1.95rem;
+  height: 1.95rem;
+  place-items: center;
+  border: 1px solid rgb(255 255 255 / 28%);
+  border-radius: 50%;
+  background: rgb(255 255 255 / 10%);
+}
+
+.profile-avatar svg { width: 1rem; height: 1rem; }
+
+.language-switch {
+  display: inline-flex;
+  gap: 2px;
+  padding: 2px;
+  width: max-content;
+  border: 1px solid currentColor;
+  border-radius: .45rem;
+  color: var(--blue-dark);
+}
+
+.language-switch button, .sidebar-footer .language-switch button {
+  display: inline-flex;
+  justify-content: center;
+  min-height: 1.9rem;
+  min-width: 2rem;
+  width: auto;
+  margin: 0;
+  padding: .25rem .35rem;
+  border-radius: .3rem;
+  background: transparent;
+  color: inherit;
+  font-size: .72rem;
+  text-align: center;
+}
+
+.language-switch button[aria-pressed="true"] { background: #e4edfc; }
+.sidebar-footer .language-switch { color: #fff; border-color: rgb(255 255 255 / 30%); }
+.sidebar-footer .language-switch button[aria-pressed="true"] { background: rgb(255 255 255 / 24%); }
+
+.signin-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .6rem; margin-bottom: 1rem; }
+.signin-toolbar .portal-label { margin: 0; }
+
+.workers-page { max-width: 76rem; }
+.workers-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1rem; }
+.button-link {
+  display: inline-flex;
+  align-items: center;
+  gap: .45rem;
+  border: 1px solid transparent;
+  border-radius: .5rem;
+  font-weight: 700;
+}
+.button-link.button-primary { background: var(--blue); color: #fff; }
+.button-link.button-primary:hover { background: var(--blue-dark); }
+.button-link.button-secondary { border-color: var(--line); }
+.worker-table-wrap, .workers-empty {
+  overflow-x: auto;
+  border: 1px solid #dae2ed;
+  border-radius: .7rem;
+  background: #fff;
+}
+.worker-table { width: 100%; border-collapse: collapse; font-size: .9rem; text-align: left; }
+.worker-table th, .worker-table td { padding: .85rem 1rem; border-bottom: 1px solid #e5eaf1; }
+.worker-table thead { background: #f0f4fa; color: var(--muted); }
+.worker-table tbody tr:last-child > * { border-bottom: 0; }
+.worker-table tbody tr:hover { background: #f6f9fe; }
+.worker-table tbody th { min-width: 11rem; overflow-wrap: anywhere; }
+.worker-table td:last-child { min-width: 9rem; }
+.text-link { color: var(--blue-dark); text-decoration: underline; text-underline-offset: .2em; }
+.worker-status {
+  display: inline-block;
+  padding: .25rem .6rem;
+  border-radius: 1rem;
+  background: #e8eef7;
+  color: #344966;
+  font-size: .8rem;
+  font-weight: 700;
+}
+.worker-status[data-status="active"] { background: #e5f4eb; color: #185636; }
+.worker-status[data-status="blocked"] { background: #fae9e8; color: #882722; }
+.worker-status[data-status="scheduled"] { background: #f9f0d9; color: #674913; }
+.workers-empty { display: grid; gap: .75rem; justify-items: center; padding: 3rem 1rem; color: var(--muted); }
+.worker-pagination { display: flex; flex-wrap: wrap; align-items: center; gap: .65rem; margin-top: 1rem; }
+.worker-form .setting-row:first-of-type, .worker-access .account-actions { border-top: 0; }
+.worker-form select { width: 100%; min-height: 2.75rem; border: 1px solid var(--line); border-radius: .55rem; background: #fff; padding: 0 .75rem; }
+.worker-label { font-size: .9rem; font-weight: 700; }
+.worker-checkbox { display: flex; align-items: center; gap: .5rem; min-height: 2.75rem; }
+.worker-checkbox input { width: 1rem; height: 1rem; min-height: 0; padding: 0; accent-color: var(--blue); }
+.worker-form-error { margin: .5rem 1.25rem; }
+.worker-access { margin-top: 1rem; }
+.button-danger { color: #882722; }
+.worker-confirm { padding: 1rem 1.25rem 0; color: #882722; font-size: .9rem; }
+
+@media (min-width: 44.001rem) {
+  .dashboard-shell[data-collapsed="true"] .sidebar-profile { justify-content: center; padding-inline: 0; }
+  .dashboard-shell[data-collapsed="true"] .sidebar-footer .language-switch { display: grid; margin-inline: auto; }
+}

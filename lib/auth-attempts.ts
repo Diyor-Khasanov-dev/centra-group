@@ -6,10 +6,10 @@ import { authCollections } from "./database";
 const windowDuration = 10 * 60 * 1000;
 const maxAttempts = 10;
 
-export async function allowAuthAttempt(scope: "signin" | "credentials") {
+export async function allowAuthAttempt(scope: "signin" | "credentials", accountId: string) {
   const { loginWindows } = authCollections();
   const windowStart = Math.floor(Date.now() / windowDuration) * windowDuration;
-  const filter = { _id: scope === "signin" ? windowStart : `credentials:${windowStart}` };
+  const filter = { _id: `${scope}:${accountId}:${windowStart}` };
   const update = {
     $inc: { attempts: 1 },
     $setOnInsert: { expiresAt: new Date(windowStart + windowDuration) },

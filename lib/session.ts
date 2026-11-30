@@ -6,6 +6,7 @@ import { cache } from "react";
 import { cookies } from "next/headers";
 import { authCollections } from "./database";
 import { directorAccountId } from "./director.mjs";
+import { isWorkerRole, workerStatus } from "./workers";
 
 const issuer = "centra-group";
 const audience = "centra-director";
@@ -22,12 +23,12 @@ function signingKey() {
   return Buffer.from(value, "base64url");
 }
 
-export async function createSession(sessionVersion: string) {
+export async function createSession(accountId: string, sessionVersion: string) {
   const token = await new SignJWT({ sessionVersion })
     .setProtectedHeader({ alg: "HS256", typ: "JWT" })
     .setIssuer(issuer)
     .setAudience(audience)
-    .setSubject(directorAccountId)
+    .setSubject(accountId)
     .setJti(randomUUID())
     .setIssuedAt()
     .setExpirationTime(`${sessionLifetime}s`)
@@ -36,7 +37,7 @@ export async function createSession(sessionVersion: string) {
   (await cookies()).set(cookieName, token, { ...cookieOptions, maxAge: sessionLifetime });
 }
 
-async function verifyDirectorToken(token: string) {
+async function verifySessionToken(token: string) {
   try {
     const { payload } = await jwtVerify(token, signingKey(), {
       algorithms: ["HS256"],
@@ -48,7 +49,7 @@ async function verifyDirectorToken(token: string) {
     });
 
     if (
-      payload.sub !== directorAccountId ||
+      typeof payload.sub !== "string" ||
       typeof payload.sessionVersion !== "string" ||
       typeof payload.exp !== "number"
     ) {
@@ -57,6 +58,7 @@ async function verifyDirectorToken(token: string) {
 
     const signature = Buffer.from(token.split(".")[2], "base64url");
     return {
+      accountId: payload.sub,
       sessionVersion: payload.sessionVersion,
       expiresAt: new Date(payload.exp * 1000),
       revocationId: `revoked:${createHash("sha256").update(signature).digest("hex")}`,
@@ -67,26 +69,29 @@ async function verifyDirectorToken(token: string) {
   }
 }
 
-export const getDirectorSession = cache(async () => {
+export const getSession = cache(async () => {
   const token = (await cookies()).get(cookieName)?.value;
-  const verified = token && await verifyDirectorToken(token);
+  const verified = token && await verifySessionToken(token);
   if (!verified) return null;
 
   const { accounts, revocations } = authCollections();
   const [account, revoked] = await Promise.all([
     accounts.findOne(
-      { _id: directorAccountId, sessionVersion: verified.sessionVersion },
-      { projection: { username: 1, sessionVersion: 1 } },
+      { _id: verified.accountId, sessionVersion: verified.sessionVersion },
+      { projection: { passwordHash: 0 } },
     ),
     revocations.findOne({ _id: verified.revocationId }),
   ]);
-  return revoked ? null : account;
+  if (!account || revoked) return null;
+  if (account._id === directorAccountId) return { ...account, role: "director" as const };
+  if (!isWorkerRole(account.role) || workerStatus(account) !== "active") return null;
+  return { ...account, role: account.role };
 });
 
-export async function endDirectorSession() {
+export async function endSession() {
   const cookieStore = await cookies();
   const token = cookieStore.get(cookieName)?.value;
-  const verified = token && await verifyDirectorToken(token);
+  const verified = token && await verifySessionToken(token);
 
   if (verified) {
     const { revocations } = authCollections();

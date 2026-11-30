@@ -1,14 +1,21 @@
 import { redirect } from "next/navigation";
-import { getDirectorSession } from "@/lib/session";
+import { getLocale } from "@/lib/locale";
+import { messages } from "@/lib/messages";
+import { getSession } from "@/lib/session";
 
-export const metadata = { title: "Dashboard | Dargoh Residence" };
+export async function generateMetadata() {
+  return { title: messages[await getLocale()].dashboard };
+}
 
 export default async function Dashboard() {
-  if (!(await getDirectorSession())) redirect("/");
+  const [session, locale] = await Promise.all([getSession(), getLocale()]);
+  if (!session) redirect("/");
+  const t = messages[locale];
 
   return (
     <div className="dashboard-heading">
-      <h1>Hello, Director.</h1>
+      <h1>{session.role === "director" ? t.helloDirector : `${t.hello}, ${session.fullName}.`}</h1>
+      {session.role !== "director" && <p className="intro">{t[session.role]}</p>}
     </div>
   );
 }
