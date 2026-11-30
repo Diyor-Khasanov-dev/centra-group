@@ -1,0 +1,33 @@
+import "server-only";
+
+import { MongoClient } from "mongodb";
+
+type Account = {
+  _id: string;
+  passwordHash: string;
+  sessionVersion: string;
+};
+
+type LoginWindow = {
+  _id: number;
+  attempts: number;
+  expiresAt: Date;
+};
+
+let client: MongoClient | undefined;
+
+export function authCollections() {
+  const uri = process.env.MONGODB_URI;
+  const database = process.env.MONGODB_DB;
+
+  if (!uri || !database) {
+    throw new Error("MongoDB authentication settings are missing.");
+  }
+
+  client ??= new MongoClient(uri, { serverSelectionTimeoutMS: 5000 });
+  const db = client.db(database);
+  return {
+    accounts: db.collection<Account>("accounts"),
+    loginWindows: db.collection<LoginWindow>("login_windows"),
+  };
+}
