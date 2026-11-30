@@ -1,16 +1,16 @@
 import { redirect } from "next/navigation";
-import { hasDirectorSession } from "@/lib/session";
+import { getDirectorSession } from "@/lib/session";
 import { LoginForm } from "./login-form";
 
 export default async function Home() {
-  if (await hasDirectorSession()) redirect("/dashboard");
+  if (await getDirectorSession()) redirect("/dashboard");
 
   return (
     <main className="login">
       <div className="brand-panel">
         <div className="brand">
           <span className="brand-mark" aria-hidden="true"><i /><i /><i /></span>
-          Centra Group
+          Dargoh Residence
         </div>
       </div>
       <section className="signin-panel" aria-labelledby="signin-heading">

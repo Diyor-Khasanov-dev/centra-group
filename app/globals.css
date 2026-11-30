@@ -182,9 +182,9 @@ button:disabled { cursor: wait; opacity: .75; }
   line-height: 1.45;
 }
 
-.dashboard {
+.dashboard-greeting {
   display: grid;
-  min-height: 100svh;
+  min-height: 100%;
   place-items: center;
   padding: 1.5rem;
   text-align: center;
@@ -194,4 +194,96 @@ button:disabled { cursor: wait; opacity: .75; }
 @media (max-width: 44rem) {
   .login { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; }
   .signin-panel { align-items: start; padding-top: clamp(2.5rem, 10vw, 5rem); }
+}
+
+.dashboard-shell {
+  display: grid;
+  grid-template-columns: 16.5rem minmax(0, 1fr);
+  min-height: 100svh;
+}
+
+.dashboard-sidebar {
+  position: sticky;
+  top: 0;
+  align-self: start;
+  min-height: 100svh;
+  padding: 1.75rem 1.15rem;
+  background: linear-gradient(160deg, #1949a2, #102f6c);
+  color: #fff;
+}
+
+.dashboard-nav {
+  display: grid;
+  gap: .4rem;
+  margin-top: 2.5rem;
+}
+
+.dashboard-nav a {
+  display: flex;
+  align-items: center;
+  min-height: 2.8rem;
+  padding: .5rem .8rem;
+  border-inline-start: 3px solid transparent;
+  border-radius: .35rem;
+  color: #fff;
+  font-size: .9rem;
+  font-weight: 700;
+}
+
+.dashboard-nav a:hover { background: rgb(255 255 255 / 10%); }
+
+.dashboard-nav a[aria-current="page"] {
+  border-inline-start-color: var(--gold);
+  background: rgb(255 255 255 / 16%);
+}
+
+.dashboard-nav a:focus-visible { outline-color: var(--gold); }
+
+.credentials {
+  width: min(100%, 43rem);
+  margin-inline: auto;
+  padding: clamp(1.5rem, 5vw, 4.5rem);
+}
+
+.credentials h1 { font-size: clamp(2.25rem, 5vw, 3.25rem); }
+
+.credentials-form {
+  display: grid;
+  gap: 1rem;
+  margin-top: 1.75rem;
+  padding: clamp(1rem, 3vw, 1.65rem);
+  border: 1px solid var(--line);
+  border-radius: .85rem;
+}
+
+.current-login {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: .4rem 1rem;
+  padding-bottom: .9rem;
+  border-bottom: 1px solid var(--line);
+  color: var(--muted);
+  font-size: .9rem;
+}
+
+.current-login strong {
+  overflow-wrap: anywhere;
+  color: var(--blue-dark);
+}
+
+.field-help { color: var(--muted); font-size: .82rem; }
+
+.form-success {
+  padding: .75rem .9rem;
+  border-radius: .5rem;
+  background: #edf5ff;
+  color: var(--blue-dark);
+  font-size: .9rem;
+}
+
+@media (max-width: 44rem) {
+  .dashboard-shell { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; }
+  .dashboard-sidebar { position: static; min-height: 0; padding: 1rem 1.15rem; }
+  .dashboard-nav { grid-auto-flow: column; justify-content: start; margin-top: 1rem; }
 }

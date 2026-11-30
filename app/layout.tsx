@@ -2,8 +2,8 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Centra Group",
-  description: "Centra Group director portal.",
+  title: "Dargoh Residence",
+  description: "Dargoh Residence director portal.",
   robots: { index: false, follow: false },
 };
 

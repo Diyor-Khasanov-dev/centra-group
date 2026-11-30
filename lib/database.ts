@@ -4,12 +4,13 @@ import { MongoClient } from "mongodb";
 
 type Account = {
   _id: string;
+  username?: string;
   passwordHash: string;
   sessionVersion: string;
 };
 
 type LoginWindow = {
-  _id: number;
+  _id: number | string;
   attempts: number;
   expiresAt: Date;
 };
