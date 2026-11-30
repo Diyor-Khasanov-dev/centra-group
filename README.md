@@ -1,6 +1,6 @@
 # Dargoh Residence
 
-A private director portal. Sign in at `/` to open `/dashboard`. The initial username is `director`. Open **Credentials** in the dashboard sidebar to change the username, password, or both. Changes require the current password and sign out other sessions.
+A private director portal. Sign in at `/` to open `/dashboard`. The initial username is `director`. Open **Settings** in the dashboard sidebar to change the username, password, or both. Changes require the current password and sign out other sessions. Use **Sign out** at the bottom of the sidebar to end the current session.
 
 ## Local setup
 
