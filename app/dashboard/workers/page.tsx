@@ -1,9 +1,13 @@
-import { Plus, UsersRound } from "lucide-react";
+import { ChevronRight, Plus, UsersRound } from "lucide-react";
 import Link from "next/link";
 import { getLocale } from "@/lib/locale";
 import { messages } from "@/lib/messages";
-import { listWorkers, requireDirector } from "@/lib/worker-data";
-import { workerStatus } from "@/lib/workers";
+import { findWorker, listWorkers, requireDirector } from "@/lib/worker-data";
+import { employmentToday, parseWorkerPage, workerListUrl, workerStatus } from "@/lib/workers";
+
+import { redirect } from "next/navigation";
+import { WorkerDialog } from "./worker-dialog";
+import { WorkerAccess, WorkerForm } from "./worker-form";
 
 export async function generateMetadata() {
   return { title: messages[await getLocale()].workers };
@@ -15,9 +19,16 @@ export default async function WorkersPage({ searchParams }: PageProps<"/dashboar
   await requireDirector();
   const [locale, params] = await Promise.all([getLocale(), searchParams]);
   const t = messages[locale];
-  const parsed = typeof params.page === "string" && /^\d{1,5}$/.test(params.page) ? Number(params.page) : 1;
-  const page = Math.max(1, parsed);
-  const workers = await listWorkers(page, pageSize);
+  const page = parseWorkerPage(params.page);
+  const selection = typeof params.worker === "string" ? params.worker : null;
+  const adding = selection === "new";
+  const [workers, worker] = await Promise.all([
+    listWorkers(page, pageSize),
+    selection && /^[0-9a-f-]{36}$/.test(selection) ? findWorker(selection) : null,
+  ]);
+  const closeUrl = workerListUrl(page);
+  if (selection && !adding && !worker) redirect(closeUrl);
+
   const date = new Intl.DateTimeFormat(locale === "uz" ? "uz-Latn-UZ" : "ru-RU", {
     dateStyle: "medium", timeZone: "UTC",
   });
@@ -29,7 +40,7 @@ export default async function WorkersPage({ searchParams }: PageProps<"/dashboar
           <h1 id="workers-heading">{t.workers}</h1>
           <p className="intro">{t.workersDescription}</p>
         </div>
-        <Link className="button-link button-primary" href="/dashboard/workers/new">
+        <Link id="worker-trigger-new" className="button-link button-primary" href={workerListUrl(page, "new")} scroll={false}>
           <Plus size={17} aria-hidden="true" /> {t.addWorker}
         </Link>
       </header>
@@ -47,7 +58,9 @@ export default async function WorkersPage({ searchParams }: PageProps<"/dashboar
                 const status = workerStatus(worker);
                 return (
                   <tr key={worker._id}>
-                    <th scope="row"><Link href={`/dashboard/workers/${worker._id}`} className="text-link">{worker.fullName}</Link></th>
+                    <th scope="row"><Link id={`worker-trigger-${worker._id}`} href={workerListUrl(page, worker._id)} scroll={false} className="worker-name-link">
+                      <span>{worker.fullName}</span><ChevronRight size={15} aria-hidden="true" />
+                    </Link></th>
                     <td>{t[worker.role]}</td>
                     <td>{date.format(new Date(worker.startDate))}</td>
                     <td>{worker.endDate ? date.format(new Date(worker.endDate)) : t.ongoing}</td>
@@ -61,10 +74,18 @@ export default async function WorkersPage({ searchParams }: PageProps<"/dashboar
       )}
       {(page > 1 || workers.length > pageSize) && (
         <nav className="worker-pagination" aria-label={t.page}>
-          {page > 1 && <Link className="button-link button-secondary" href={`?page=${page - 1}`}>{t.previous}</Link>}
+          {page > 1 && <Link className="button-link button-secondary" href={workerListUrl(page - 1)}>{t.previous}</Link>}
           <span>{t.page} {page}</span>
-          {workers.length > pageSize && <Link className="button-link button-secondary" href={`?page=${page + 1}`}>{t.next}</Link>}
+          {workers.length > pageSize && <Link className="button-link button-secondary" href={workerListUrl(page + 1)}>{t.next}</Link>}
         </nav>
+      )}
+      {(adding || worker) && (
+        <WorkerDialog key={selection} title={worker ? t.editWorker : t.addWorker} closeLabel={t.close}
+          closeUrl={closeUrl} triggerId={`worker-trigger-${selection}`}>
+          <WorkerForm key={`details-${worker?.revision ?? "new"}`} locale={locale} worker={worker ?? undefined}
+            today={employmentToday()} page={page} closeUrl={closeUrl} />
+          {worker && <WorkerAccess key={`access-${worker.revision}`} locale={locale} worker={worker} page={page} />}
+        </WorkerDialog>
       )}
     </section>
   );

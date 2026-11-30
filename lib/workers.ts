@@ -25,3 +25,14 @@ export function workerStatus(
   if (worker.endDate && worker.endDate < today) return "ended";
   return "active";
 }
+
+export function parseWorkerPage(value: unknown) {
+  return typeof value === "string" && /^\d{1,5}$/.test(value) ? Math.max(1, Number(value)) : 1;
+}
+
+export function workerListUrl(page = 1, worker?: string) {
+  const params = new URLSearchParams();
+  if (page !== 1) params.set("page", String(page));
+  if (worker) params.set("worker", worker);
+  return `/dashboard/workers${params.size ? `?${params}` : ""}`;
+}

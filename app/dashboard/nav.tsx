@@ -22,6 +22,9 @@ export function DashboardShell({ children, locale, role, languageSwitch }: {
 }) {
   const t = messages[locale];
   const pathname = usePathname();
+  const currentSection = pathname.startsWith("/dashboard/settings")
+    ? t.settings
+    : pathname.startsWith("/dashboard/workers") ? t.workers : t.dashboard;
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const mobileToggle = useRef<HTMLButtonElement>(null);
@@ -30,12 +33,31 @@ export function DashboardShell({ children, locale, role, languageSwitch }: {
   return (
     <div className="dashboard-shell" data-collapsed={collapsed} data-mobile-open={mobileOpen}
       onKeyDown={(event) => {
-        if (event.key === "Escape" && mobileOpen) {
+        if (event.key === "Escape" && !event.defaultPrevented && mobileOpen) {
           setMobileOpen(false);
           mobileToggle.current?.focus();
         }
       }}>
       <a href="#dashboard-content" className="skip-link">{t.skip}</a>
+      <header className="dashboard-topbar">
+        <div className="topbar-start">
+          <button ref={mobileToggle} className="sidebar-toggle mobile-toggle" type="button"
+            aria-label={mobileOpen ? t.closeMenu : t.openMenu}
+            aria-expanded={mobileOpen} aria-controls="sidebar-menu"
+            onClick={() => setMobileOpen(!mobileOpen)}>
+            {mobileOpen ? <X aria-hidden="true" /> : <Menu aria-hidden="true" />}
+          </button>
+          <span className="topbar-section">{currentSection}</span>
+        </div>
+        <div className="topbar-actions">
+          {languageSwitch}
+          <Link href="/dashboard/settings" className="topbar-profile" aria-label={t.settings} title={t.settings}
+            aria-current={pathname === "/dashboard/settings" ? "page" : undefined}
+            onClick={() => setMobileOpen(false)}>
+            <UserRound size={19} aria-hidden="true" />
+          </Link>
+        </div>
+      </header>
       <aside className="dashboard-sidebar" aria-label={t.sidebar}>
         <div className="sidebar-header">
           <Link href="/dashboard" aria-label={t.home} className="brand sidebar-brand"
@@ -49,12 +71,7 @@ export function DashboardShell({ children, locale, role, languageSwitch }: {
             onClick={() => setCollapsed(!collapsed)}>
             {collapsed ? <PanelLeftOpen aria-hidden="true" /> : <PanelLeftClose aria-hidden="true" />}
           </button>
-          <button ref={mobileToggle} className="sidebar-toggle mobile-toggle" type="button"
-            aria-label={mobileOpen ? t.closeMenu : t.openMenu}
-            aria-expanded={mobileOpen} aria-controls="sidebar-menu"
-            onClick={() => setMobileOpen(!mobileOpen)}>
-            {mobileOpen ? <X aria-hidden="true" /> : <Menu aria-hidden="true" />}
-          </button>
+
         </div>
         <div id="sidebar-menu" className="sidebar-menu">
           <nav className="dashboard-nav" aria-label={t.dashboard}>
@@ -68,13 +85,6 @@ export function DashboardShell({ children, locale, role, languageSwitch }: {
             ))}
           </nav>
           <div className="sidebar-footer">
-            {languageSwitch}
-            <Link href="/dashboard/settings" className="sidebar-profile" aria-label={t.settings}
-              title={t.settings} aria-current={pathname === "/dashboard/settings" ? "page" : undefined}
-              onClick={() => setMobileOpen(false)}>
-              <span className="profile-avatar" aria-hidden="true"><UserRound /></span>
-              <span className="sidebar-label">{t.settings}</span>
-            </Link>
             <form action={action}>
               <button type="submit" disabled={signingOut} title={t.signOut} aria-label={t.signOut}>
                 <LogOut aria-hidden="true" />
