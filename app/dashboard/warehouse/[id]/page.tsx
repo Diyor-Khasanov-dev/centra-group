@@ -1,0 +1,104 @@
+import { randomUUID } from "node:crypto";
+import { ChevronRight, Plus } from "lucide-react";
+import Link from "next/link";
+import { notFound, redirect } from "next/navigation";
+import { RouteDialog } from "@/app/ui/route-dialog";
+import { getLocale } from "@/lib/locale";
+import { messages } from "@/lib/messages";
+import { requireWarehouseman, warehouseProducts } from "@/lib/warehouse-data";
+import { isWarehouseId, movementAmount, productUrl, stockStatus, warehouseMoney, warehousePath } from "@/lib/warehouse";
+import { MovementForm, ProductForm, StockDelete } from "../forms";
+
+const pageSize = 25;
+
+export async function generateMetadata() {
+  return { title: messages[await getLocale()].warehouse };
+}
+
+export default async function ProductPage({ params, searchParams }: PageProps<"/dashboard/warehouse/[id]">) {
+  await requireWarehouseman();
+  const [locale, { id }, query] = await Promise.all([getLocale(), params, searchParams]);
+  if (!isWarehouseId(id)) notFound();
+  const product = await warehouseProducts().findOne({ _id: id });
+  if (!product) notFound();
+  const t = messages[locale];
+  const numberLocale = locale === "ru" ? "ru-RU" : "uz-Latn-UZ";
+  const number = new Intl.NumberFormat(numberLocale);
+  const date = new Intl.DateTimeFormat(numberLocale, { dateStyle: "medium", timeZone: "Asia/Tashkent" });
+  const pages = Math.max(1, Math.ceil(product.movements.length / pageSize));
+  const parsedPage = typeof query.page === "string" && /^\d{1,3}$/.test(query.page) ? Number(query.page) : 1;
+  const page = Math.min(pages, Math.max(1, parsedPage));
+  const closeUrl = productUrl(id, undefined, page);
+  const selection = typeof query.movement === "string" ? query.movement : null;
+  const removing = selection?.startsWith("delete-");
+  const current = product.movements.find((movement) => movement.id === (removing ? selection?.slice(7) : selection));
+  const deletingProduct = selection === "remove" && product.movements.length === 0;
+  if (selection && selection !== "new" && selection !== "product" && !current && !deletingProduct) redirect(closeUrl);
+  const details = { _id: id, name: product.name, category: product.category, threshold: product.threshold, revision: product.revision };
+  const movement = current && { id: current.id, kind: current.kind, quantity: current.quantity, unitPrice: current.unitPrice };
+  const visible = product.movements.slice().reverse().slice((page - 1) * pageSize, page * pageSize);
+  const status = stockStatus(product);
+
+  return (
+    <section aria-labelledby="product-heading">
+      <Link href={warehousePath} className="text-link">{t.warehouse}</Link>
+      <header className="dashboard-heading workers-heading">
+        <div><h1 id="product-heading">{product.name}</h1><p className="intro">{product.category}</p></div>
+        <div className="finance-toolbar">
+          <Link id="movement-product-edit" href={productUrl(id, "product", page)} scroll={false} className="button-link button-secondary">{t.editProduct}</Link>
+          {!product.movements.length && <Link id="movement-product-delete" href={productUrl(id, "remove", page)} scroll={false}
+            className="button-link button-secondary button-danger">{t.deleteProduct}</Link>}
+          <Link id="movement-new" href={productUrl(id, "new", page)} scroll={false} className="button-link button-primary">
+            <Plus size={17} aria-hidden="true" /> {t.addMovement}
+          </Link>
+        </div>
+      </header>
+      <dl className="finance-card stock-product-summary">
+        {([[t.onHand, number.format(product.quantity)], [t.lowThreshold, number.format(product.threshold)],
+          [t.inventoryValue, warehouseMoney(product.value, numberLocale)], [t.status, t[status]]] as const).map(([label, value]) => (
+          <div key={label}><dt>{label}</dt><dd>{value}</dd></div>
+        ))}
+      </dl>
+      <section aria-labelledby="product-movements-heading">
+        <h2 id="product-movements-heading" className="finance-section-title">{t.stockMovement}</h2>
+        {visible.length ? (
+          <div className="records-table-wrap" role="region" aria-label={t.stockMovement} tabIndex={0}>
+            <table className="records-table" role="table">
+              <thead role="rowgroup"><tr role="row">
+                {[t.movementKind, t.date, t.quantity, t.unitPrice, t.movementTotal].map((title) => <th key={title} scope="col" role="columnheader">{title}</th>)}
+              </tr></thead>
+              <tbody role="rowgroup">
+                {visible.map((item) => (
+                  <tr key={item.id} role="row">
+                    <th scope="row" role="rowheader"><Link id={`movement-${item.id}`} href={productUrl(id, item.id, page)} scroll={false} className="worker-name-link">
+                      <span className="worker-name">{t[item.kind]}</span><ChevronRight size={15} aria-hidden="true" />
+                    </Link></th>
+                    <td role="cell"><span className="record-mobile-label" aria-hidden="true">{t.date}</span>{date.format(item.createdAt)}</td>
+                    <td role="cell"><span className="record-mobile-label" aria-hidden="true">{t.quantity}</span>{item.kind === "receipt" ? "+" : "−"}{number.format(item.quantity)}</td>
+                    <td role="cell"><span className="record-mobile-label" aria-hidden="true">{t.unitPrice}</span>{warehouseMoney(item.unitPrice, numberLocale)}</td>
+                    <td role="cell"><span className="record-mobile-label" aria-hidden="true">{t.movementTotal}</span>{warehouseMoney(movementAmount(item), numberLocale)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : <div className="workers-empty"><p>{t.noMovements}</p></div>}
+        {pages > 1 && <nav className="records-pagination" aria-label={t.page}>
+          {page > 1 && <Link href={productUrl(id, undefined, page - 1)} className="button-link button-secondary">{t.previous}</Link>}
+          <span>{t.page} {page}</span>
+          {page < pages && <Link href={productUrl(id, undefined, page + 1)} className="button-link button-secondary">{t.next}</Link>}
+        </nav>}
+      </section>
+      {selection && (
+        <RouteDialog key={selection} title={deletingProduct ? t.deleteProduct : removing ? t.deleteMovement
+          : selection === "product" ? t.editProduct : current ? t.editMovement : t.addMovement}
+          closeLabel={t.close} closeUrl={closeUrl} queryParam="movement" fallbackTriggerId="movement-new"
+          triggerId={deletingProduct ? "movement-product-delete" : selection === "product" ? "movement-product-edit" : `movement-${current?.id ?? "new"}`}>
+          {deletingProduct || removing ? <StockDelete locale={locale} product={details} page={page} movement={movement} />
+            : selection === "product" ? <ProductForm id={id} locale={locale} product={details} closeUrl={closeUrl} />
+            : <MovementForm locale={locale} id={movement?.id ?? randomUUID()} product={details} movement={movement} page={page} />}
+        </RouteDialog>
+      )}
+    </section>
+  );
+}

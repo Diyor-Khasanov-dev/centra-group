@@ -4,18 +4,24 @@ import ExcelJS from "exceljs";
 import { fromBuffer, type ZipFile, type Entry } from "yauzl";
 import { amountField, currencies, entryKinds, parseAmount, paymentMethods } from "./finance";
 import type { FinanceEntry } from "./finance-data";
+import { messages, type Locale } from "./messages";
 import { isEmploymentDate } from "./workers";
 
 export const excelRows = 1000;
 export const excelBytes = 512 * 1024;
 const headers = ["name", "amount", "currency", "date", "kind", "method"];
 
-export async function makeWorkbook(entries: FinanceEntry[]) {
+function localizedHeaders(locale: Locale) {
+  const t = messages[locale];
+  return [t.entryName, t.amount, t.currency, t.date, t.entryKind, t.paymentMethod];
+}
+
+export async function makeWorkbook(entries: FinanceEntry[], locale: Locale) {
   const book = new ExcelJS.Workbook();
   const sheet = book.addWorksheet("Transactions");
-  sheet.addRow(headers);
+  sheet.addRow(localizedHeaders(locale));
   sheet.getRow(1).font = { bold: true };
-  sheet.columns.forEach((column, index) => { column.width = index === 0 ? 36 : 16; });
+  sheet.columns.forEach((column, index) => { column.width = index === 0 ? 36 : 20; });
   sheet.views = [{ state: "frozen", ySplit: 1 }];
   sheet.getColumn(2).numFmt = "0.00";
   sheet.getColumn(4).numFmt = "@";
@@ -68,7 +74,8 @@ export async function readWorkbook(bytes: Buffer) {
   const [sheet] = book.worksheets;
   if (!sheet || book.worksheets.length !== 1 || sheet.actualColumnCount !== headers.length ||
       sheet.rowCount > excelRows + 1 ||
-      !headers.every((name, i) => sheet.getRow(1).getCell(i + 1).value === name)) {
+      ![headers, localizedHeaders("ru"), localizedHeaders("uz")].some((columns) =>
+        columns.every((name, i) => sheet.getRow(1).getCell(i + 1).value === name))) {
     return { error: "excelFormat" as const };
   }
 

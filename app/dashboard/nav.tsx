@@ -1,6 +1,6 @@
 "use client";
 
-import { LayoutDashboard, LogOut, Menu, PanelLeftClose, UserRound, UsersRound, WalletCards, X } from "lucide-react";
+import { LayoutDashboard, LogOut, Menu, PanelLeftClose, UserRound, UsersRound, WalletCards, Warehouse, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useActionState, useRef, useState } from "react";
@@ -8,12 +8,14 @@ import { signOut } from "./sign-out";
 
 import { messages, type Locale } from "@/lib/messages";
 import { canManageFinance, financePath } from "@/lib/finance";
+import { warehousePath } from "@/lib/warehouse";
 import type { Role } from "@/lib/workers";
 
 const destinations = [
   { href: "/dashboard", label: "dashboard", icon: LayoutDashboard },
   { href: "/dashboard/workers", label: "workers", icon: UsersRound },
   { href: financePath, label: "finance", icon: WalletCards },
+  { href: warehousePath, label: "warehouse", icon: Warehouse },
 ] as const;
 
 function BrandMark() {
@@ -81,7 +83,12 @@ export function DashboardShell({ children, locale, role, languageSwitch }: {
         </div>
         <div id="sidebar-menu" className="sidebar-menu">
           <nav className="dashboard-nav" aria-label={t.dashboard}>
-            {destinations.filter(({ label }) => label === "workers" ? role === "director" : label !== "finance" || canManageFinance(role)).map(({ href, label, icon: Icon }) => (
+            {destinations.filter(({ label }) => {
+              if (label === "workers") return role === "director";
+              if (label === "finance") return canManageFinance(role);
+              if (label === "warehouse") return role === "warehouseman";
+              return true;
+            }).map(({ href, label, icon: Icon }) => (
               <Link key={href} href={href} aria-label={t[label]} title={t[label]}
                 aria-current={currentDestination?.href === href ? "page" : undefined}
                 onClick={() => setMobileOpen(false)}>

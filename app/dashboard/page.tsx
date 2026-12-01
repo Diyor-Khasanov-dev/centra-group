@@ -1,3 +1,4 @@
+import { WarehouseOverview } from "./warehouse/overview";
 import { redirect } from "next/navigation";
 import { getLocale } from "@/lib/locale";
 import { messages } from "@/lib/messages";
@@ -11,6 +12,7 @@ export default async function Dashboard() {
   const [session, locale] = await Promise.all([getSession(), getLocale()]);
   if (!session) redirect("/");
   const t = messages[locale];
+  if (session.role === "warehouseman") return <WarehouseOverview locale={locale} />;
 
   return (
     <div className="dashboard-heading dashboard-welcome">
