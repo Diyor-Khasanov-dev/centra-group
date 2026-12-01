@@ -8,7 +8,7 @@ import { ensureUsernameIndex } from "@/lib/account-index";
 import { authCollections } from "@/lib/database";
 import { hashPassword, initialDirectorUsername, isValidUsername, normalizeUsername } from "@/lib/director.mjs";
 import { type MessageKey } from "@/lib/messages";
-import { isEmploymentDate, isWorkerRole, parseWorkerPage, workerListUrl } from "@/lib/workers";
+import { isEmploymentDate, isWorkerRole, parseWorkerQuery, workerListUrl } from "@/lib/workers";
 import { requireDirector, workerFilter } from "@/lib/worker-data";
 
 const listUrl = workerListUrl();
@@ -17,6 +17,12 @@ type Result = { error?: MessageKey };
 function field(form: FormData, name: string) {
   const value = form.get(name);
   return typeof value === "string" ? value : "";
+}
+
+function returnQuery(form: FormData) {
+  return parseWorkerQuery({
+    page: form.get("page"), q: form.get("q"), role: form.get("filterRole"), status: form.get("status"),
+  });
 }
 
 function workerTarget(form: FormData) {
@@ -82,7 +88,7 @@ export async function saveWorker(_previous: Result, form: FormData): Promise<Res
   }
 
   revalidatePath(listUrl);
-  redirect(workerListUrl(parseWorkerPage(form.get("page"))));
+  redirect(workerListUrl(returnQuery(form)));
 }
 
 export async function manageWorker(_previous: Result, form: FormData): Promise<Result> {
@@ -108,6 +114,5 @@ export async function manageWorker(_previous: Result, form: FormData): Promise<R
   }
 
   revalidatePath(listUrl);
-  const page = parseWorkerPage(form.get("page"));
-  redirect(workerListUrl(page, operation === "delete" ? undefined : target._id));
+  redirect(workerListUrl(returnQuery(form), operation === "delete" ? undefined : target._id));
 }

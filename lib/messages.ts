@@ -1,5 +1,8 @@
 export const messages = {
   ru: {
+    searchWorkers: "Поиск по имени или логину", applyFilters: "Найти", clearFilters: "Сбросить",
+    allRoles: "Все должности", allStatuses: "Все статусы", noMatches: "Сотрудники не найдены.",
+    showPassword: "Показать пароль", hidePassword: "Скрыть пароль",
     language: "Язык", portal: "Портал сотрудников", signIn: "Войти", signingIn: "Вход…",
     welcome: "Войдите, чтобы открыть рабочую панель.", username: "Логин", password: "Пароль",
     invalidLogin: "Не удалось войти. Проверьте логин и пароль или обратитесь к директору.",
@@ -34,6 +37,9 @@ export const messages = {
     unavailable: "Страница недоступна", goHome: "На главную", retry: "Повторить",
   },
   uz: {
+    searchWorkers: "Ism yoki login bo‘yicha qidirish", applyFilters: "Qidirish", clearFilters: "Tozalash",
+    allRoles: "Barcha lavozimlar", allStatuses: "Barcha holatlar", noMatches: "Xodimlar topilmadi.",
+    showPassword: "Parolni ko‘rsatish", hidePassword: "Parolni yashirish",
     language: "Til", portal: "Xodimlar portali", signIn: "Kirish", signingIn: "Kirilmoqda…",
     welcome: "Boshqaruv panelini ochish uchun tizimga kiring.", username: "Login", password: "Parol",
     invalidLogin: "Kirishning iloji bo‘lmadi. Login va parolni tekshiring yoki direktorga murojaat qiling.",
