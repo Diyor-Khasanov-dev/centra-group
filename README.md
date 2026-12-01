@@ -20,3 +20,9 @@ Run the seed command once against the production database with a MongoDB account
 The session expires after eight hours and uses an HTTP-only cookie with the Secure attribute in production. Running the seed command with a new password invalidates existing sessions and preserves the current username. Existing installations can keep their MongoDB database and JWT secret. MongoDB enforces a budget of ten attempts per account per ten-minute window. For Internet-facing deployments, also limit sign-in traffic at the ingress per client to reduce the risk of someone exhausting the shared budget.
 
 Worker access starts on the employment start date and includes the optional end date, using Asia/Tashkent time. Blocking is independent of employment dates, preserves the worker record, and immediately invalidates existing sessions. Deleting removes the worker account. The legacy director record and existing JWTs remain compatible.
+
+## Finance
+
+Directors and accountants share the ledger at `/dashboard/finance`. Record income or expenses in UZS and choose cash or transfer. The summary covers all recorded dates and shows income, expenses, and the difference for each payment method. Filters and sorting apply to the transaction list.
+
+Entries store exact amounts in tiyin in the `finance_entries` collection. The running application needs read and write access to that collection. Deleting an entry removes it from the ledger and its totals while retaining the deleted record and deletion metadata in MongoDB.

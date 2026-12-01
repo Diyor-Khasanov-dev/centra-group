@@ -24,16 +24,20 @@ type LoginWindow = {
 
 let client: MongoClient | undefined;
 
-export function authCollections() {
+export function getDatabase() {
   const uri = process.env.MONGODB_URI;
   const database = process.env.MONGODB_DB;
 
   if (!uri || !database) {
-    throw new Error("MongoDB authentication settings are missing.");
+    throw new Error("MongoDB settings are missing.");
   }
 
   client ??= new MongoClient(uri, { serverSelectionTimeoutMS: 5000 });
-  const db = client.db(database);
+  return client.db(database);
+}
+
+export function authCollections() {
+  const db = getDatabase();
   return {
     accounts: db.collection<Account>("accounts"),
     loginWindows: db.collection<LoginWindow>("login_windows"),

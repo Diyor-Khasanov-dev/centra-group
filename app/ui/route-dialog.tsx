@@ -4,11 +4,13 @@ import { X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef } from "react";
 
-export function WorkerDialog({ title, closeLabel, closeUrl, triggerId, children }: {
+export function RouteDialog({ title, closeLabel, closeUrl, triggerId, fallbackTriggerId, queryParam, children }: {
   title: string;
   closeLabel: string;
   closeUrl: string;
   triggerId: string;
+  fallbackTriggerId: string;
+  queryParam: string;
   children: React.ReactNode;
 }) {
   const dialogRef = useRef<HTMLDialogElement>(null);
@@ -27,31 +29,31 @@ export function WorkerDialog({ title, closeLabel, closeUrl, triggerId, children 
       document.body.style.overflow = previousOverflow;
       requestAnimationFrame(() => {
         const current = new URL(window.location.href);
-        if (current.pathname === "/dashboard/workers" && !current.searchParams.has("worker")) {
-          (document.getElementById(triggerId) ?? document.getElementById("worker-trigger-new"))
+        if (current.pathname === closeUrl.split("?")[0] && !current.searchParams.has(queryParam)) {
+          (document.getElementById(triggerId) ?? document.getElementById(fallbackTriggerId))
             ?.focus({ preventScroll: true });
         }
       });
     };
-  }, [triggerId]);
+  }, [closeUrl, fallbackTriggerId, queryParam, triggerId]);
 
   function close() {
     router.replace(closeUrl, { scroll: false });
   }
 
   return (
-    <dialog ref={dialogRef} className="worker-dialog" aria-labelledby="worker-dialog-title"
+    <dialog ref={dialogRef} className="route-dialog" aria-labelledby="route-dialog-title"
       onCancel={(event) => {
         event.preventDefault();
         close();
       }}>
-      <div className="worker-dialog-header">
-        <h2 id="worker-dialog-title">{title}</h2>
+      <div className="route-dialog-header">
+        <h2 id="route-dialog-title">{title}</h2>
         <button type="button" className="dialog-close" aria-label={closeLabel} onClick={close}>
           <X size={20} aria-hidden="true" />
         </button>
       </div>
-      <div className="worker-dialog-body">{children}</div>
+      <div className="route-dialog-body">{children}</div>
     </dialog>
   );
 }

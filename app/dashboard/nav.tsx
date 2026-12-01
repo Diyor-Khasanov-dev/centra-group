@@ -1,17 +1,19 @@
 "use client";
 
-import { LayoutDashboard, LogOut, Menu, PanelLeftClose, UserRound, UsersRound, X } from "lucide-react";
+import { LayoutDashboard, LogOut, Menu, PanelLeftClose, UserRound, UsersRound, WalletCards, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useActionState, useRef, useState } from "react";
 import { signOut } from "./sign-out";
 
 import { messages, type Locale } from "@/lib/messages";
+import { canManageFinance, financePath } from "@/lib/finance";
 import type { Role } from "@/lib/workers";
 
 const destinations = [
   { href: "/dashboard", label: "dashboard", icon: LayoutDashboard },
   { href: "/dashboard/workers", label: "workers", icon: UsersRound },
+  { href: financePath, label: "finance", icon: WalletCards },
 ] as const;
 
 function BrandMark() {
@@ -26,9 +28,9 @@ export function DashboardShell({ children, locale, role, languageSwitch }: {
 }) {
   const t = messages[locale];
   const pathname = usePathname();
-  const currentSection = pathname.startsWith("/dashboard/settings")
-    ? t.settings
-    : pathname.startsWith("/dashboard/workers") ? t.workers : t.dashboard;
+  const currentDestination = destinations.find(({ href }) =>
+    pathname === href || (href !== "/dashboard" && pathname.startsWith(href + "/")));
+  const currentSection = pathname.startsWith("/dashboard/settings") ? t.settings : t[currentDestination?.label ?? "dashboard"];
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const mobileToggle = useRef<HTMLButtonElement>(null);
@@ -79,9 +81,9 @@ export function DashboardShell({ children, locale, role, languageSwitch }: {
         </div>
         <div id="sidebar-menu" className="sidebar-menu">
           <nav className="dashboard-nav" aria-label={t.dashboard}>
-            {destinations.filter(({ label }) => label !== "workers" || role === "director").map(({ href, label, icon: Icon }) => (
+            {destinations.filter(({ label }) => label === "workers" ? role === "director" : label !== "finance" || canManageFinance(role)).map(({ href, label, icon: Icon }) => (
               <Link key={href} href={href} aria-label={t[label]} title={t[label]}
-                aria-current={(pathname === href || (href !== "/dashboard" && pathname.startsWith(href + "/"))) ? "page" : undefined}
+                aria-current={currentDestination?.href === href ? "page" : undefined}
                 onClick={() => setMobileOpen(false)}>
                 <Icon aria-hidden="true" />
                 <span className="sidebar-label">{t[label]}</span>
