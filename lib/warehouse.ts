@@ -1,4 +1,11 @@
+import type { Role } from "./workers";
+
 export const warehousePath = "/dashboard/warehouse";
+export const warehouseOverviewPath = `${warehousePath}/overview`;
+
+export function canViewWarehouse(role: Role) {
+  return role === "director" || role === "accountant" || role === "warehouseman";
+}
 export const movementKinds = ["receipt", "issue"] as const;
 export type MovementKind = typeof movementKinds[number];
 

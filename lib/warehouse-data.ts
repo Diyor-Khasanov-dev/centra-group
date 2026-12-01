@@ -3,11 +3,17 @@ import "server-only";
 import { notFound, redirect } from "next/navigation";
 import { getDatabase } from "./database";
 import { getSession } from "./session";
-import type { MovementKind, Product, ProductSummary } from "./warehouse";
+import { canViewWarehouse, type MovementKind, type Product, type ProductSummary } from "./warehouse";
 
-export async function requireWarehouseman() {
+export async function requireWarehouseAccess() {
   const session = await getSession();
   if (!session) redirect("/");
+  if (!canViewWarehouse(session.role)) notFound();
+  return session;
+}
+
+export async function requireWarehouseman() {
+  const session = await requireWarehouseAccess();
   if (session.role !== "warehouseman") notFound();
   return session;
 }
