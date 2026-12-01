@@ -1,6 +1,6 @@
 "use client";
 
-import { LayoutDashboard, LogOut, Menu, PanelLeftClose, PanelLeftOpen, UserRound, UsersRound, X } from "lucide-react";
+import { LayoutDashboard, LogOut, Menu, PanelLeftClose, UserRound, UsersRound, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useActionState, useRef, useState } from "react";
@@ -13,6 +13,10 @@ const destinations = [
   { href: "/dashboard", label: "dashboard", icon: LayoutDashboard },
   { href: "/dashboard/workers", label: "workers", icon: UsersRound },
 ] as const;
+
+function BrandMark() {
+  return <span className="brand-mark" aria-hidden="true"><i /><i /><i /></span>;
+}
 
 export function DashboardShell({ children, locale, role, languageSwitch }: {
   children: React.ReactNode;
@@ -62,16 +66,16 @@ export function DashboardShell({ children, locale, role, languageSwitch }: {
         <div className="sidebar-header">
           <Link href="/dashboard" aria-label={t.home} className="brand sidebar-brand"
             onClick={() => setMobileOpen(false)}>
-            <span className="brand-mark" aria-hidden="true"><i /><i /><i /></span>
+            <BrandMark />
             <span className="sidebar-label">Dargoh Residence</span>
           </Link>
           <button className="sidebar-toggle desktop-toggle" type="button"
             aria-label={collapsed ? t.expand : t.collapse}
+            title={collapsed ? t.expand : t.collapse}
             aria-expanded={!collapsed} aria-controls="sidebar-menu"
             onClick={() => setCollapsed(!collapsed)}>
-            {collapsed ? <PanelLeftOpen aria-hidden="true" /> : <PanelLeftClose aria-hidden="true" />}
+            {collapsed ? <BrandMark /> : <PanelLeftClose aria-hidden="true" />}
           </button>
-
         </div>
         <div id="sidebar-menu" className="sidebar-menu">
           <nav className="dashboard-nav" aria-label={t.dashboard}>
