@@ -4,8 +4,8 @@ import Link from "next/link";
 import { RouteDialog } from "@/app/ui/route-dialog";
 import { getLocale } from "@/lib/locale";
 import { messages } from "@/lib/messages";
-import { getProducts, requireWarehouseman } from "@/lib/warehouse-data";
-import { productUrl, stockStatus, warehouseMoney, warehousePath, warehouseViews } from "@/lib/warehouse";
+import { getProducts, requireWarehouseAccess } from "@/lib/warehouse-data";
+import { productUrl, stockStatus, warehouseMoney, warehouseOverviewPath, warehousePath, warehouseViews } from "@/lib/warehouse";
 import { ProductForm } from "./forms";
 
 export async function generateMetadata() {
@@ -13,7 +13,8 @@ export async function generateMetadata() {
 }
 
 export default async function WarehousePage({ searchParams }: PageProps<"/dashboard/warehouse">) {
-  await requireWarehouseman();
+  const session = await requireWarehouseAccess();
+  const canEdit = session.role === "warehouseman";
   const [locale, params, products] = await Promise.all([getLocale(), searchParams, getProducts()]);
   const t = messages[locale];
   const numberLocale = locale === "ru" ? "ru-RU" : "uz-Latn-UZ";
@@ -36,9 +37,10 @@ export default async function WarehousePage({ searchParams }: PageProps<"/dashbo
         </div>
         <div className="finance-toolbar">
           {view && <Link href={warehousePath} className="button-link button-secondary">{t.warehouse}</Link>}
-          <Link id="product-new" href={`${url}${view ? "&" : "?"}item=new`} scroll={false} className="button-link button-primary">
+          <Link href={warehouseOverviewPath} className="button-link button-secondary">{t.warehouseOverview}</Link>
+          {canEdit && <Link id="product-new" href={`${url}${view ? "&" : "?"}item=new`} scroll={false} className="button-link button-primary">
             <Plus size={17} aria-hidden="true" /> {t.addProduct}
-          </Link>
+          </Link>}
         </div>
       </header>
       {visible.length ? (
@@ -65,7 +67,7 @@ export default async function WarehousePage({ searchParams }: PageProps<"/dashbo
           </table>
         </div>
       ) : <div className="workers-empty"><span className="workers-empty-icon"><PackageOpen aria-hidden="true" /></span><p>{view ? t.warehouseNoMatches : t.warehouseEmpty}</p></div>}
-      {params.item === "new" && (
+      {canEdit && params.item === "new" && (
         <RouteDialog title={t.addProduct} closeLabel={t.close} closeUrl={url} queryParam="item" triggerId="product-new" fallbackTriggerId="product-new">
           <ProductForm id={randomUUID()} locale={locale} closeUrl={url} />
         </RouteDialog>

@@ -1,6 +1,6 @@
 export const messages = {
   ru: {
-    warehouse: "Склад", warehouseDescription: "Учёт товаров, движения и остатков на складе.",
+    warehouseOverview: "Аналитика склада", warehouse: "Склад", warehouseDescription: "Учёт товаров, движения и остатков на складе.",
     products: "Всего товаров", inventoryValue: "Стоимость запасов", lowStock: "Заканчиваются", outOfStock: "Нет в наличии", inStock: "В наличии",
     productsExplanation: "Все карточки товаров, включая товары с нулевым остатком.",
     valueExplanation: "Стоимость текущего остатка. Списание уменьшает стоимость по средней себестоимости закупки.",
@@ -78,7 +78,7 @@ export const messages = {
     unavailable: "Страница недоступна", goHome: "На главную", retry: "Повторить",
   },
   uz: {
-    warehouse: "Ombor", warehouseDescription: "Ombordagi mahsulotlar, harakatlar va qoldiqlar hisobi.",
+    warehouseOverview: "Ombor tahlili", warehouse: "Ombor", warehouseDescription: "Ombordagi mahsulotlar, harakatlar va qoldiqlar hisobi.",
     products: "Jami mahsulotlar", inventoryValue: "Zaxira qiymati", lowStock: "Kam qolgan", outOfStock: "Tugagan", inStock: "Mavjud",
     productsExplanation: "Barcha mahsulot kartalari, shu jumladan qoldig‘i nol bo‘lganlari.",
     valueExplanation: "Joriy qoldiq qiymati. Chiqim qiymatni o‘rtacha xarid tannarxi bo‘yicha kamaytiradi.",

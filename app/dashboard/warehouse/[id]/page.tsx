@@ -5,7 +5,7 @@ import { notFound, redirect } from "next/navigation";
 import { RouteDialog } from "@/app/ui/route-dialog";
 import { getLocale } from "@/lib/locale";
 import { messages } from "@/lib/messages";
-import { requireWarehouseman, warehouseProducts } from "@/lib/warehouse-data";
+import { requireWarehouseAccess, warehouseProducts } from "@/lib/warehouse-data";
 import { isWarehouseId, movementAmount, productUrl, stockStatus, warehouseMoney, warehousePath } from "@/lib/warehouse";
 import { MovementForm, ProductForm, StockDelete } from "../forms";
 
@@ -16,7 +16,8 @@ export async function generateMetadata() {
 }
 
 export default async function ProductPage({ params, searchParams }: PageProps<"/dashboard/warehouse/[id]">) {
-  await requireWarehouseman();
+  const session = await requireWarehouseAccess();
+  const canEdit = session.role === "warehouseman";
   const [locale, { id }, query] = await Promise.all([getLocale(), params, searchParams]);
   if (!isWarehouseId(id)) notFound();
   const product = await warehouseProducts().findOne({ _id: id });
@@ -29,7 +30,7 @@ export default async function ProductPage({ params, searchParams }: PageProps<"/
   const parsedPage = typeof query.page === "string" && /^\d{1,3}$/.test(query.page) ? Number(query.page) : 1;
   const page = Math.min(pages, Math.max(1, parsedPage));
   const closeUrl = productUrl(id, undefined, page);
-  const selection = typeof query.movement === "string" ? query.movement : null;
+  const selection = canEdit && typeof query.movement === "string" ? query.movement : null;
   const removing = selection?.startsWith("delete-");
   const current = product.movements.find((movement) => movement.id === (removing ? selection?.slice(7) : selection));
   const deletingProduct = selection === "remove" && product.movements.length === 0;
@@ -44,14 +45,14 @@ export default async function ProductPage({ params, searchParams }: PageProps<"/
       <Link href={warehousePath} className="text-link">{t.warehouse}</Link>
       <header className="dashboard-heading workers-heading">
         <div><h1 id="product-heading">{product.name}</h1><p className="intro">{product.category}</p></div>
-        <div className="finance-toolbar">
+        {canEdit && <div className="finance-toolbar">
           <Link id="movement-product-edit" href={productUrl(id, "product", page)} scroll={false} className="button-link button-secondary">{t.editProduct}</Link>
           {!product.movements.length && <Link id="movement-product-delete" href={productUrl(id, "remove", page)} scroll={false}
             className="button-link button-secondary button-danger">{t.deleteProduct}</Link>}
           <Link id="movement-new" href={productUrl(id, "new", page)} scroll={false} className="button-link button-primary">
             <Plus size={17} aria-hidden="true" /> {t.addMovement}
           </Link>
-        </div>
+        </div>}
       </header>
       <dl className="finance-card stock-product-summary">
         {([[t.onHand, number.format(product.quantity)], [t.lowThreshold, number.format(product.threshold)],
@@ -70,9 +71,9 @@ export default async function ProductPage({ params, searchParams }: PageProps<"/
               <tbody role="rowgroup">
                 {visible.map((item) => (
                   <tr key={item.id} role="row">
-                    <th scope="row" role="rowheader"><Link id={`movement-${item.id}`} href={productUrl(id, item.id, page)} scroll={false} className="worker-name-link">
+                    <th scope="row" role="rowheader">{canEdit ? <Link id={`movement-${item.id}`} href={productUrl(id, item.id, page)} scroll={false} className="worker-name-link">
                       <span className="worker-name">{t[item.kind]}</span><ChevronRight size={15} aria-hidden="true" />
-                    </Link></th>
+                    </Link> : t[item.kind]}</th>
                     <td role="cell"><span className="record-mobile-label" aria-hidden="true">{t.date}</span>{date.format(item.createdAt)}</td>
                     <td role="cell"><span className="record-mobile-label" aria-hidden="true">{t.quantity}</span>{item.kind === "receipt" ? "+" : "−"}{number.format(item.quantity)}</td>
                     <td role="cell"><span className="record-mobile-label" aria-hidden="true">{t.unitPrice}</span>{warehouseMoney(item.unitPrice, numberLocale)}</td>
