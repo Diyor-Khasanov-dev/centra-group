@@ -3,8 +3,8 @@
 import { Decimal128, MongoServerError } from "mongodb";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { financeEntries, financeVisible, requireFinance } from "@/lib/finance-data";
-import { entryKinds, financePath, financeUrl, parseAmount, parseFinanceQuery, paymentMethods } from "@/lib/finance";
+import { financeEntries, financeRates, financeVisible, requireFinance } from "@/lib/finance-data";
+import { currencies, entryKinds, financePath, financeUrl, parseAmount, parseFinanceQuery, parseRate, paymentMethods } from "@/lib/finance";
 import type { MessageKey } from "@/lib/messages";
 import { isEmploymentDate } from "@/lib/workers";
 
@@ -18,6 +18,7 @@ function text(form: FormData, name: string) {
 function returnUrl(form: FormData) {
   return financeUrl(parseFinanceQuery({
     page: form.get("page"), sort: form.get("sort"), kind: form.get("filterKind"), method: form.get("filterMethod"),
+    display: form.get("display"), start: form.get("start"), end: form.get("end"),
   }));
 }
 
@@ -40,13 +41,14 @@ export async function saveEntry(_previous: State, form: FormData): Promise<State
   const date = text(form, "date");
   const kind = entryKinds.find((item) => item === form.get("kind"));
   const method = paymentMethods.find((item) => item === form.get("method"));
+  const currency = currencies.find((item) => item === form.get("currency"));
   if (!value) return { error: "invalidAmount" };
-  if (!name || name.length > 120 || !isEmploymentDate(date) || !kind || !method) return { error: "checkFields" };
+  if (!name || name.length > 120 || !isEmploymentDate(date) || !kind || !method || !currency) return { error: "checkFields" };
 
   const entries = financeEntries();
   const now = new Date();
   const amount = Decimal128.fromString(value.toString());
-  const changes = { name, amount, date, kind, method, updatedAt: now, updatedBy: session._id };
+  const changes = { name, amount, currency, date, kind, method, updatedAt: now, updatedBy: session._id };
   try {
     if (existing) {
       const result = await entries.updateOne(existing, { $set: changes, $inc: { revision: 1 } });
@@ -56,7 +58,7 @@ export async function saveEntry(_previous: State, form: FormData): Promise<State
     }
   } catch (error) {
     if (!editing && error instanceof MongoServerError && error.code === 11000) {
-      const retry = await entries.findOne({ _id: id, revision: 0, createdBy: session._id, name, amount, date, kind, method, ...financeVisible });
+      const retry = await entries.findOne({ _id: id, revision: 0, createdBy: session._id, name, amount, currency, date, kind, method, ...financeVisible });
       if (!retry) return { error: "financeChanged" };
     } else {
       console.error("Finance save failed", error instanceof Error ? error.name : "Unknown error");
@@ -81,6 +83,31 @@ export async function deleteEntry(_previous: State, form: FormData): Promise<Sta
     if (!result.matchedCount) return { error: "financeChanged" };
   } catch (error) {
     console.error("Finance removal failed", error instanceof Error ? error.name : "Unknown error");
+    return { error: "saveError" };
+  }
+
+  revalidatePath(financePath);
+  redirect(returnUrl(form));
+}
+
+export async function saveRate(_previous: State, form: FormData): Promise<State> {
+  const session = await requireFinance();
+  const rate = parseRate(text(form, "rate"));
+  const revision = text(form, "rateRevision");
+  if (rate === null || (revision !== "" && !/^\d{1,12}$/.test(revision))) return { error: "invalidRate" };
+
+  const changes = { rate, updatedAt: new Date(), updatedBy: session._id };
+  try {
+    if (revision === "") {
+      await financeRates().insertOne({ _id: "USD_UZS", revision: 0, ...changes });
+    } else {
+      const result = await financeRates().updateOne({ _id: "USD_UZS", revision: Number(revision) },
+        { $set: changes, $inc: { revision: 1 } });
+      if (!result.matchedCount) return { error: "financeChanged" };
+    }
+  } catch (error) {
+    if (error instanceof MongoServerError && error.code === 11000) return { error: "financeChanged" };
+    console.error("Finance rate update failed", error instanceof Error ? error.name : "Unknown error");
     return { error: "saveError" };
   }
 

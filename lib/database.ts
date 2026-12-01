@@ -24,7 +24,7 @@ type LoginWindow = {
 
 let client: MongoClient | undefined;
 
-export function getDatabase() {
+export function getDatabaseClient() {
   const uri = process.env.MONGODB_URI;
   const database = process.env.MONGODB_DB;
 
@@ -33,7 +33,11 @@ export function getDatabase() {
   }
 
   client ??= new MongoClient(uri, { serverSelectionTimeoutMS: 5000 });
-  return client.db(database);
+  return client;
+}
+
+export function getDatabase() {
+  return getDatabaseClient().db(process.env.MONGODB_DB);
 }
 
 export function authCollections() {
