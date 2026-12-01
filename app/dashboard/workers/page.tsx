@@ -7,7 +7,7 @@ import { employmentToday, parseWorkerQuery, workerListUrl, workerStatus } from "
 
 import { redirect } from "next/navigation";
 import { WorkerFilters } from "./worker-filters";
-import { WorkerDialog } from "./worker-dialog";
+import { RouteDialog } from "@/app/ui/route-dialog";
 import { WorkerAccess, WorkerForm } from "./worker-form";
 
 export async function generateMetadata() {
@@ -37,7 +37,7 @@ export default async function WorkersPage({ searchParams }: PageProps<"/dashboar
   });
 
   return (
-    <section className="workers-page" aria-labelledby="workers-heading">
+    <section aria-labelledby="workers-heading">
       <header className="dashboard-heading workers-heading">
         <div>
           <h1 id="workers-heading">{t.workers}</h1>
@@ -53,8 +53,8 @@ export default async function WorkersPage({ searchParams }: PageProps<"/dashboar
       {workers.length === 0 ? (
         <div className="workers-empty"><span className="workers-empty-icon"><UsersRound aria-hidden="true" /></span> <p>{filtered ? t.noMatches : t.emptyWorkers}</p></div>
       ) : (
-        <div className="worker-table-wrap" tabIndex={0} role="region" aria-label={t.workers}>
-          <table className="worker-table" role="table">
+        <div className="records-table-wrap" tabIndex={0} role="region" aria-label={t.workers}>
+          <table className="records-table" role="table">
             <thead role="rowgroup">
               <tr role="row"><th scope="col" role="columnheader">{t.fullName}</th><th scope="col" role="columnheader">{t.role}</th>
               <th scope="col" role="columnheader">{t.startDate}</th><th scope="col" role="columnheader">{t.endDate}</th><th scope="col" role="columnheader">{t.status}</th></tr>
@@ -68,10 +68,10 @@ export default async function WorkersPage({ searchParams }: PageProps<"/dashboar
                       <span className="worker-initials" aria-hidden="true">{worker.fullName.split(" ").slice(0, 2).map((part) => Array.from(part)[0]).join("").toLocaleUpperCase(locale)}</span>
                       <span className="worker-name">{worker.fullName}</span><ChevronRight size={15} aria-hidden="true" />
                     </Link></th>
-                    <td role="cell"><span className="worker-mobile-label" aria-hidden="true">{t.role}</span>{t[worker.role]}</td>
-                    <td role="cell"><span className="worker-mobile-label" aria-hidden="true">{t.startDate}</span>{date.format(new Date(worker.startDate))}</td>
-                    <td role="cell"><span className="worker-mobile-label" aria-hidden="true">{t.endDate}</span>{worker.endDate ? date.format(new Date(worker.endDate)) : t.ongoing}</td>
-                    <td role="cell"><span className="worker-mobile-label" aria-hidden="true">{t.status}</span><span className="worker-status" data-status={status}>{t[status]}</span></td>
+                    <td role="cell"><span className="record-mobile-label" aria-hidden="true">{t.role}</span>{t[worker.role]}</td>
+                    <td role="cell"><span className="record-mobile-label" aria-hidden="true">{t.startDate}</span>{date.format(new Date(worker.startDate))}</td>
+                    <td role="cell"><span className="record-mobile-label" aria-hidden="true">{t.endDate}</span>{worker.endDate ? date.format(new Date(worker.endDate)) : t.ongoing}</td>
+                    <td role="cell"><span className="record-mobile-label" aria-hidden="true">{t.status}</span><span className="worker-status" data-status={status}>{t[status]}</span></td>
                   </tr>
                 );
               })}
@@ -80,19 +80,19 @@ export default async function WorkersPage({ searchParams }: PageProps<"/dashboar
         </div>
       )}
       {(page > 1 || workers.length > pageSize) && (
-        <nav className="worker-pagination" aria-label={t.page}>
+        <nav className="records-pagination" aria-label={t.page}>
           {page > 1 && <Link className="button-link button-secondary" href={workerListUrl({ ...query, page: page - 1 })}>{t.previous}</Link>}
           <span>{t.page} {page}</span>
           {workers.length > pageSize && <Link className="button-link button-secondary" href={workerListUrl({ ...query, page: page + 1 })}>{t.next}</Link>}
         </nav>
       )}
       {(adding || worker) && (
-        <WorkerDialog key={selection} title={worker ? t.editWorker : t.addWorker} closeLabel={t.close}
-          closeUrl={closeUrl} triggerId={`worker-trigger-${selection}`}>
+        <RouteDialog key={selection} title={worker ? t.editWorker : t.addWorker} closeLabel={t.close}
+          closeUrl={closeUrl} fallbackTriggerId="worker-trigger-new" queryParam="worker" triggerId={`worker-trigger-${selection}`}>
           <WorkerForm key={`details-${worker?.revision ?? "new"}`} locale={locale} worker={worker ?? undefined}
             today={employmentToday()} query={query} closeUrl={closeUrl} />
           {worker && <WorkerAccess key={`access-${worker.revision}`} locale={locale} worker={worker} query={query} />}
-        </WorkerDialog>
+        </RouteDialog>
       )}
     </section>
   );
