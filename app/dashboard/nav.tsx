@@ -1,6 +1,7 @@
 "use client";
 
 import { LayoutDashboard, LogOut, Menu, PanelLeftClose, UserRound, UsersRound, WalletCards, Warehouse, X } from "lucide-react";
+import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useActionState, useRef, useState } from "react";
@@ -17,10 +18,6 @@ const destinations = [
   { href: financePath, label: "finance", icon: WalletCards },
   { href: warehousePath, label: "warehouse", icon: Warehouse },
 ] as const;
-
-function BrandMark() {
-  return <span className="brand-mark" aria-hidden="true"><i /><i /><i /></span>;
-}
 
 export function DashboardShell({ children, locale, role, languageSwitch }: {
   children: React.ReactNode;
@@ -70,15 +67,14 @@ export function DashboardShell({ children, locale, role, languageSwitch }: {
         <div className="sidebar-header">
           <Link href="/dashboard" aria-label={t.home} className="brand sidebar-brand"
             onClick={() => setMobileOpen(false)}>
-            <BrandMark />
-            <span className="sidebar-label">Dargoh Residence</span>
+            <Image src="/brand/dargoh-wordmark.svg" className="sidebar-wordmark" alt="" width={145} height={42} />
           </Link>
           <button className="sidebar-toggle desktop-toggle" type="button"
             aria-label={collapsed ? t.expand : t.collapse}
             title={collapsed ? t.expand : t.collapse}
             aria-expanded={!collapsed} aria-controls="sidebar-menu"
             onClick={() => setCollapsed(!collapsed)}>
-            {collapsed ? <BrandMark /> : <PanelLeftClose aria-hidden="true" />}
+            {collapsed ? <Image src="/brand/dargoh-mark.svg" alt="" width={42} height={42} /> : <PanelLeftClose aria-hidden="true" />}
           </button>
         </div>
         <div id="sidebar-menu" className="sidebar-menu">

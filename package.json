@@ -10,6 +10,8 @@
     "seed:director": "node --env-file-if-exists=.env.local scripts/seed-director.mjs"
   },
   "dependencies": {
+    "@fontsource-variable/manrope": "^5.3.0",
+    "@fontsource-variable/playfair-display": "^5.3.0",
     "@radix-ui/react-select": "^2.4.1",
     "exceljs": "^4.4.0",
     "jose": "^6.2.18",

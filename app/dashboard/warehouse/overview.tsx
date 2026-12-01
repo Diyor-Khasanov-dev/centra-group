@@ -5,7 +5,8 @@ import { getMovementCounts, getProducts } from "@/lib/warehouse-data";
 import { stockStatus, warehouseMoney, warehousePath } from "@/lib/warehouse";
 import { employmentToday } from "@/lib/workers";
 
-const pieColors = ["#1849a5", "#d8af62", "#102e63", "#6589bf", "#8a692e", "#a8bbd5"];
+const pieColors = ["--ink", "--gold", "--chart-bronze", "--chart-slate", "--chart-sand", "--chart-stone"]
+  .map((color) => `var(${color})`);
 
 export async function WarehouseOverview({ locale }: { locale: Locale }) {
   const t = messages[locale];
