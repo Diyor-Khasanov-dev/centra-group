@@ -20,16 +20,16 @@ export async function generateMetadata() {
 
 export default async function FinancePage({ searchParams }: PageProps<"/dashboard/finance">) {
   const account = await requireFinance();
-  const canUseExcel = account.role === "accountant";
+  const canEdit = account.role === "accountant";
   const [locale, params] = await Promise.all([getLocale(), searchParams]);
   const t = messages[locale];
   const query = parseFinanceQuery(params);
   const numberLocale = locale === "uz" ? "uz-Latn-UZ" : "ru-RU";
-  const selection = typeof params.entry === "string" ? params.entry : null;
+  const selection = canEdit && typeof params.entry === "string" ? params.entry : null;
   const closeUrl = financeUrl(query);
   const rateRecord = await getFinanceRate();
   const rate = rateRecord?.rate ?? null;
-  const importOpen = selection === "import" && canUseExcel;
+  const importOpen = selection === "import";
   const [entries, totals, entry] = await Promise.all([
     listFinance(query, pageSize, locale, rate),
     financeTotals(),
@@ -73,27 +73,25 @@ export default async function FinancePage({ searchParams }: PageProps<"/dashboar
           <h1 id="finance-heading">{t.finance}</h1>
           <p className="intro">{t.financeDescription}</p>
         </div>
-        <div className="finance-toolbar">
-          {canUseExcel && (
-            <>
-              <Link id="finance-trigger-import" href={financeUrl(query, "import")} scroll={false} className="button-link button-secondary">
-                <Upload size={17} aria-hidden="true" /> {t.excelImport}
-              </Link>
-              <a href={exportUrl} className="button-link button-secondary"><Download size={17} aria-hidden="true" /> {t.excelExport}</a>
-            </>
-          )}
-          <Link id="finance-trigger-new" href={financeUrl(query, "new")} scroll={false} className="button-link button-primary">
-            <Plus size={17} aria-hidden="true" /> {t.addEntry}
-          </Link>
-        </div>
+        {canEdit && (
+          <div className="finance-toolbar">
+            <Link id="finance-trigger-import" href={financeUrl(query, "import")} scroll={false} className="button-link button-secondary">
+              <Upload size={17} aria-hidden="true" /> {t.excelImport}
+            </Link>
+            <a href={exportUrl} className="button-link button-secondary"><Download size={17} aria-hidden="true" /> {t.excelExport}</a>
+            <Link id="finance-trigger-new" href={financeUrl(query, "new")} scroll={false} className="button-link button-primary">
+              <Plus size={17} aria-hidden="true" /> {t.addEntry}
+            </Link>
+          </div>
+        )}
       </header>
       <section className="finance-summary" aria-labelledby="finance-summary-heading">
         <div className="finance-summary-header">
           <h2 id="finance-summary-heading">{t.financeTotals}</h2>
           <div className="finance-toolbar">
-            <Link id="finance-trigger-rate" href={financeUrl(query, "rate")} scroll={false} className="button-link button-secondary">
+            {canEdit ? <Link id="finance-trigger-rate" href={financeUrl(query, "rate")} scroll={false} className="button-link button-secondary">
               {rate === null ? t.editRate : `1 USD = ${rateField(rate)} UZS`}
-            </Link>
+            </Link> : rate !== null && <span className="finance-read-rate">1 USD = {rateField(rate)} UZS</span>}
             <ReportCurrency locale={locale} query={query} />
           </div>
         </div>
@@ -129,9 +127,9 @@ export default async function FinancePage({ searchParams }: PageProps<"/dashboar
                 {entries.slice(0, pageSize).map((item) => (
                   <tr key={item._id} role="row">
                     <th scope="row" role="rowheader">
-                      <Link id={`finance-trigger-${item._id}`} href={financeUrl(query, item._id)} scroll={false} className="worker-name-link">
+                      {canEdit ? <Link id={`finance-trigger-${item._id}`} href={financeUrl(query, item._id)} scroll={false} className="worker-name-link">
                         <span className="worker-name">{item.name}</span><ChevronRight size={15} aria-hidden="true" />
-                      </Link>
+                      </Link> : item.name}
                     </th>
                     <td role="cell"><span className="record-mobile-label" aria-hidden="true">{t.entryKind}</span>{t[item.kind]}</td>
                     <td role="cell"><span className="record-mobile-label" aria-hidden="true">{t.paymentMethod}</span>{t[item.method]}</td>

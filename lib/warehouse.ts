@@ -13,7 +13,6 @@ export type Movement = {
   id: string;
   kind: MovementKind;
   quantity: number;
-  unitPrice: string;
   day: string;
   createdAt: Date;
   createdBy: string;
@@ -23,17 +22,15 @@ export type Product = {
   _id: string;
   name: string;
   nameKey: string;
-  category: string;
   threshold: number;
   quantity: number;
-  value: string;
   revision: number;
   movements: Movement[];
 };
 
-export type ProductSummary = Pick<Product, "_id" | "name" | "category" | "threshold" | "quantity" | "value">;
+export type ProductSummary = Pick<Product, "_id" | "name" | "threshold" | "quantity">;
 
-export const warehouseViews = ["products", "inventoryValue", "lowStock", "outOfStock"] as const;
+export const warehouseViews = ["products", "lowStock", "outOfStock"] as const;
 export type WarehouseView = typeof warehouseViews[number];
 
 export function productUrl(id: string, movement?: string, page = 1) {
@@ -52,34 +49,11 @@ export function stockStatus(product: Pick<Product, "quantity" | "threshold">) {
   return product.quantity <= product.threshold ? "lowStock" : "inStock";
 }
 
-export function inventoryBalance(movements: Movement[]) {
+export function inventoryQuantity(movements: Movement[]) {
   let quantity = 0;
-  let value = BigInt(0);
   for (const movement of movements) {
-    if (movement.kind === "receipt") {
-      quantity += movement.quantity;
-      value += BigInt(movement.unitPrice) * BigInt(movement.quantity);
-    } else {
-      if (movement.quantity > quantity) return null;
-      const remaining = quantity - movement.quantity;
-      const divisor = BigInt(quantity);
-      value = (value * BigInt(remaining) + divisor / BigInt(2)) / divisor;
-      quantity = remaining;
-    }
+    quantity += movement.kind === "receipt" ? movement.quantity : -movement.quantity;
+    if (quantity < 0) return null;
   }
-  return { quantity, value: value.toString() };
-}
-
-export function warehouseMoney(value: string | bigint, locale: string) {
-  const minor = BigInt(value);
-  const scale = BigInt(100);
-  const fraction = String(minor % scale).padStart(2, "0");
-  const formatter = new Intl.NumberFormat(locale, {
-    style: "currency", currency: "UZS", minimumFractionDigits: 2, maximumFractionDigits: 2,
-  });
-  return formatter.formatToParts(minor / scale).map((part) => part.type === "fraction" ? fraction : part.value).join("");
-}
-
-export function movementAmount(movement: Movement) {
-  return BigInt(movement.unitPrice) * BigInt(movement.quantity);
+  return quantity;
 }

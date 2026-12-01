@@ -13,7 +13,7 @@ export type FinanceSort = typeof financeSorts[number];
 
 export type FinanceQuery = { page: number; sort: FinanceSort; kind?: EntryKind; method?: PaymentMethod; display: Currency; start?: string; end?: string };
 
-export function canManageFinance(role: Role) {
+export function canViewFinance(role: Role) {
   return role === "director" || role === "accountant";
 }
 

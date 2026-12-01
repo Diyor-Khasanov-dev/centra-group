@@ -8,7 +8,8 @@ import { ensureUsernameIndex } from "@/lib/account-index";
 import { type MessageKey } from "@/lib/messages";
 import { authCollections } from "@/lib/database";
 import { hashPassword, initialDirectorUsername, isValidUsername, normalizeUsername, verifyPassword } from "@/lib/director.mjs";
-import { createSession, getSession } from "@/lib/session";
+import { createSession } from "@/lib/session";
+import { requireDirector } from "@/lib/worker-data";
 
 type CredentialsState = { error?: MessageKey; saved?: boolean };
 
@@ -16,8 +17,7 @@ export async function updateCredentials(
   _previous: CredentialsState,
   form: FormData,
 ): Promise<CredentialsState> {
-  const session = await getSession();
-  if (!session) redirect("/");
+  const session = await requireDirector();
 
   const currentPassword = form.get("currentPassword");
   const requestedUsername = form.get("username");
@@ -34,9 +34,6 @@ export async function updateCredentials(
   const username = normalizeUsername(requestedUsername) || currentUsername;
   if (!isValidUsername(username)) {
     return { error: "invalidUsername" };
-  }
-  if (session.role !== "director" && username === initialDirectorUsername) {
-    return { error: "duplicateUsername" };
   }
   if (password && (password.length < 12 || password.length > 256)) {
     return { error: "passwordLength" };

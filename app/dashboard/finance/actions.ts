@@ -3,7 +3,7 @@
 import { Decimal128, MongoServerError } from "mongodb";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { financeEntries, financeRates, financeVisible, requireFinance } from "@/lib/finance-data";
+import { financeEntries, financeRates, financeVisible, requireAccountant } from "@/lib/finance-data";
 import { currencies, entryKinds, financePath, financeUrl, parseAmount, parseFinanceQuery, parseRate, paymentMethods } from "@/lib/finance";
 import type { MessageKey } from "@/lib/messages";
 import { isEmploymentDate } from "@/lib/workers";
@@ -30,7 +30,7 @@ function target(form: FormData) {
 }
 
 export async function saveEntry(_previous: State, form: FormData): Promise<State> {
-  const session = await requireFinance();
+  const session = await requireAccountant();
   const editing = form.has("revision");
   const id = text(form, "id");
   const existing = editing ? target(form) : null;
@@ -71,7 +71,7 @@ export async function saveEntry(_previous: State, form: FormData): Promise<State
 }
 
 export async function deleteEntry(_previous: State, form: FormData): Promise<State> {
-  const session = await requireFinance();
+  const session = await requireAccountant();
   const existing = target(form);
   if (!existing) return { error: "checkFields" };
 
@@ -91,7 +91,7 @@ export async function deleteEntry(_previous: State, form: FormData): Promise<Sta
 }
 
 export async function saveRate(_previous: State, form: FormData): Promise<State> {
-  const session = await requireFinance();
+  const session = await requireAccountant();
   const rate = parseRate(text(form, "rate"));
   const revision = text(form, "rateRevision");
   if (rate === null || (revision !== "" && !/^\d{1,12}$/.test(revision))) return { error: "invalidRate" };

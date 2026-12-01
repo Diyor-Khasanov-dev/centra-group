@@ -5,8 +5,8 @@ import { notFound, redirect } from "next/navigation";
 import { RouteDialog } from "@/app/ui/route-dialog";
 import { getLocale } from "@/lib/locale";
 import { messages } from "@/lib/messages";
-import { requireWarehouseAccess, warehouseProducts } from "@/lib/warehouse-data";
-import { isWarehouseId, movementAmount, productUrl, stockStatus, warehouseMoney, warehousePath } from "@/lib/warehouse";
+import { getProduct, requireWarehouseAccess } from "@/lib/warehouse-data";
+import { isWarehouseId, productUrl, stockStatus, warehousePath } from "@/lib/warehouse";
 import { MovementForm, ProductForm, StockDelete } from "../forms";
 
 const pageSize = 25;
@@ -20,7 +20,7 @@ export default async function ProductPage({ params, searchParams }: PageProps<"/
   const canEdit = session.role === "warehouseman";
   const [locale, { id }, query] = await Promise.all([getLocale(), params, searchParams]);
   if (!isWarehouseId(id)) notFound();
-  const product = await warehouseProducts().findOne({ _id: id });
+  const product = await getProduct(id);
   if (!product) notFound();
   const t = messages[locale];
   const numberLocale = locale === "ru" ? "ru-RU" : "uz-Latn-UZ";
@@ -35,8 +35,8 @@ export default async function ProductPage({ params, searchParams }: PageProps<"/
   const current = product.movements.find((movement) => movement.id === (removing ? selection?.slice(7) : selection));
   const deletingProduct = selection === "remove" && product.movements.length === 0;
   if (selection && selection !== "new" && selection !== "product" && !current && !deletingProduct) redirect(closeUrl);
-  const details = { _id: id, name: product.name, category: product.category, threshold: product.threshold, revision: product.revision };
-  const movement = current && { id: current.id, kind: current.kind, quantity: current.quantity, unitPrice: current.unitPrice };
+  const details = { _id: id, name: product.name, threshold: product.threshold, revision: product.revision };
+  const movement = current && { id: current.id, kind: current.kind, quantity: current.quantity };
   const visible = product.movements.slice().reverse().slice((page - 1) * pageSize, page * pageSize);
   const status = stockStatus(product);
 
@@ -44,7 +44,7 @@ export default async function ProductPage({ params, searchParams }: PageProps<"/
     <section aria-labelledby="product-heading">
       <Link href={warehousePath} className="text-link">{t.warehouse}</Link>
       <header className="dashboard-heading workers-heading">
-        <div><h1 id="product-heading">{product.name}</h1><p className="intro">{product.category}</p></div>
+        <div><h1 id="product-heading">{product.name}</h1></div>
         {canEdit && <div className="finance-toolbar">
           <Link id="movement-product-edit" href={productUrl(id, "product", page)} scroll={false} className="button-link button-secondary">{t.editProduct}</Link>
           {!product.movements.length && <Link id="movement-product-delete" href={productUrl(id, "remove", page)} scroll={false}
@@ -56,7 +56,7 @@ export default async function ProductPage({ params, searchParams }: PageProps<"/
       </header>
       <dl className="finance-card stock-product-summary">
         {([[t.onHand, number.format(product.quantity)], [t.lowThreshold, number.format(product.threshold)],
-          [t.inventoryValue, warehouseMoney(product.value, numberLocale)], [t.status, t[status]]] as const).map(([label, value]) => (
+          [t.status, t[status]]] as const).map(([label, value]) => (
           <div key={label}><dt>{label}</dt><dd>{value}</dd></div>
         ))}
       </dl>
@@ -66,7 +66,7 @@ export default async function ProductPage({ params, searchParams }: PageProps<"/
           <div className="records-table-wrap" role="region" aria-label={t.stockMovement} tabIndex={0}>
             <table className="records-table" role="table">
               <thead role="rowgroup"><tr role="row">
-                {[t.movementKind, t.date, t.quantity, t.unitPrice, t.movementTotal].map((title) => <th key={title} scope="col" role="columnheader">{title}</th>)}
+                {[t.movementKind, t.date, t.quantity].map((title) => <th key={title} scope="col" role="columnheader">{title}</th>)}
               </tr></thead>
               <tbody role="rowgroup">
                 {visible.map((item) => (
@@ -76,8 +76,6 @@ export default async function ProductPage({ params, searchParams }: PageProps<"/
                     </Link> : t[item.kind]}</th>
                     <td role="cell"><span className="record-mobile-label" aria-hidden="true">{t.date}</span>{date.format(item.createdAt)}</td>
                     <td role="cell"><span className="record-mobile-label" aria-hidden="true">{t.quantity}</span>{item.kind === "receipt" ? "+" : "−"}{number.format(item.quantity)}</td>
-                    <td role="cell"><span className="record-mobile-label" aria-hidden="true">{t.unitPrice}</span>{warehouseMoney(item.unitPrice, numberLocale)}</td>
-                    <td role="cell"><span className="record-mobile-label" aria-hidden="true">{t.movementTotal}</span>{warehouseMoney(movementAmount(item), numberLocale)}</td>
                   </tr>
                 ))}
               </tbody>

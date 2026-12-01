@@ -5,7 +5,7 @@ import { RouteDialog } from "@/app/ui/route-dialog";
 import { getLocale } from "@/lib/locale";
 import { messages } from "@/lib/messages";
 import { getProducts, requireWarehouseAccess } from "@/lib/warehouse-data";
-import { productUrl, stockStatus, warehouseMoney, warehouseOverviewPath, warehousePath, warehouseViews } from "@/lib/warehouse";
+import { productUrl, stockStatus, warehouseOverviewPath, warehousePath, warehouseViews } from "@/lib/warehouse";
 import { ProductForm } from "./forms";
 
 export async function generateMetadata() {
@@ -23,10 +23,10 @@ export default async function WarehousePage({ searchParams }: PageProps<"/dashbo
   const view = warehouseViews.find((item) => item === params.view) ?? null;
   const url = view ? `${warehousePath}?view=${view}` : warehousePath;
   const visible = products.filter((product) => view === "lowStock" || view === "outOfStock"
-    ? stockStatus(product) === view : view === "inventoryValue" ? product.quantity > 0 : true);
+    ? stockStatus(product) === view : true);
   visible.sort((a, b) => collator.compare(a.name, b.name) || a._id.localeCompare(b._id));
-  const explanations = { products: t.productsExplanation, inventoryValue: t.valueExplanation, lowStock: t.lowExplanation, outOfStock: t.outExplanation };
-  const columns = [t.productName, t.category, t.onHand, t.lowThreshold, t.inventoryValue, t.status];
+  const explanations = { products: t.productsExplanation, lowStock: t.lowExplanation, outOfStock: t.outExplanation };
+  const columns = [t.productName, t.onHand, t.lowThreshold, t.status];
 
   return (
     <section aria-labelledby="warehouse-heading">
@@ -55,10 +55,8 @@ export default async function WarehousePage({ searchParams }: PageProps<"/dashbo
                     <th scope="row" role="rowheader"><Link href={productUrl(product._id)} className="worker-name-link">
                       <span className="worker-name">{product.name}</span><ChevronRight size={15} aria-hidden="true" />
                     </Link></th>
-                    <td role="cell"><span className="record-mobile-label" aria-hidden="true">{t.category}</span>{product.category}</td>
                     <td role="cell"><span className="record-mobile-label" aria-hidden="true">{t.onHand}</span>{number.format(product.quantity)}</td>
                     <td role="cell"><span className="record-mobile-label" aria-hidden="true">{t.lowThreshold}</span>{number.format(product.threshold)}</td>
-                    <td role="cell"><span className="record-mobile-label" aria-hidden="true">{t.inventoryValue}</span>{warehouseMoney(product.value, numberLocale)}</td>
                     <td role="cell"><span className="record-mobile-label" aria-hidden="true">{t.status}</span><span className="worker-status" data-status={status}>{t[status]}</span></td>
                   </tr>
                 );
