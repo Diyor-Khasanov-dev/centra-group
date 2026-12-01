@@ -1,14 +1,14 @@
 "use client";
 
-import { Globe2 } from "lucide-react";
 import { useTransition } from "react";
 import { messages, type Locale } from "@/lib/messages";
 import { changeLanguage } from "./language";
+import { LanguageFlag } from "./ui/language-flag";
 import { Dropdown } from "./ui/dropdown";
 
 const languages = [
-  { value: "ru", label: "Русский", lang: "ru" },
-  { value: "uz", label: "O‘zbekcha", lang: "uz" },
+  { value: "ru", label: "Русский", lang: "ru", icon: <LanguageFlag locale="ru" /> },
+  { value: "uz", label: "O‘zbekcha", lang: "uz", icon: <LanguageFlag locale="uz" /> },
 ] as const;
 
 export function LanguageSwitch({ locale }: { locale: Locale }) {
@@ -16,7 +16,7 @@ export function LanguageSwitch({ locale }: { locale: Locale }) {
 
   return (
     <Dropdown label={messages[locale].language} value={locale} options={languages}
-      compact icon={<Globe2 size={17} aria-hidden="true" />} disabled={pending}
+      compact disabled={pending}
       onChange={(value) => startTransition(async () => {
         const form = new FormData();
         form.set("locale", value);
