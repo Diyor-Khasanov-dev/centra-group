@@ -568,7 +568,7 @@ button:disabled { cursor: wait; opacity: .75; }
   color: var(--blue-dark);
 }
 .worker-name-link svg { flex: none; }
-.worker-name-link:hover span { text-decoration: underline; text-underline-offset: .2em; }
+.worker-name-link:hover .worker-name { text-decoration: underline; text-underline-offset: .2em; }
 
 .worker-dialog {
   position: fixed;
@@ -622,4 +622,113 @@ button:disabled { cursor: wait; opacity: .75; }
   .worker-dialog { width: calc(100% - 1rem); max-height: calc(100dvh - 1rem); }
   .worker-dialog-header { padding-inline: .85rem; }
   .worker-dialog .setting-row, .worker-dialog .account-actions { padding-inline: .85rem; }
+}
+
+.dashboard-welcome {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  align-content: center;
+  min-height: 12rem;
+  max-width: 76rem;
+  overflow: hidden;
+  padding: clamp(1.5rem, 4vw, 3rem);
+  border: 1px solid #dae2ed;
+  border-inline-start: 3px solid var(--gold);
+  border-radius: .85rem;
+  background: linear-gradient(115deg, #fff 50%, #edf5ff);
+}
+
+.dashboard-welcome::after {
+  position: absolute;
+  z-index: -1;
+  inset: -55% -3rem auto auto;
+  width: 16rem;
+  aspect-ratio: 1;
+  transform: rotate(45deg);
+  border: 1px solid #c7d1df;
+  border-radius: 28%;
+  content: "";
+  pointer-events: none;
+}
+
+.dashboard-welcome h1 { overflow-wrap: anywhere; }
+
+.password-control { position: relative; }
+.password-control input { padding-inline-end: 3rem; }
+.password-toggle {
+  position: absolute;
+  inset: .3rem .3rem .3rem auto;
+  display: grid;
+  width: 2.6rem;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  place-items: center;
+  background: #fff;
+  color: var(--blue-dark);
+}
+.password-toggle:hover { background: #edf5ff; }
+
+.worker-filters {
+  display: grid;
+  grid-template-columns: minmax(13rem, 1fr) minmax(8rem, auto) minmax(8rem, auto) auto;
+  gap: .6rem;
+  align-items: stretch;
+  margin-bottom: 1rem;
+  padding: .75rem;
+  border: 1px solid #dae2ed;
+  border-radius: .7rem;
+  background: #fff;
+}
+.worker-search { position: relative; }
+.worker-search svg { position: absolute; top: .85rem; left: .8rem; color: var(--muted); pointer-events: none; }
+.worker-search input { min-height: 2.75rem; padding-inline-start: 2.35rem; font-size: .9rem; }
+.worker-filter-actions { display: flex; gap: .5rem; }
+.worker-filter-actions > * { min-height: 2.75rem; }
+.worker-filter-actions .button-link { justify-content: center; }
+.worker-initials, .workers-empty-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  background: #edf5ff;
+  color: var(--blue-dark);
+}
+.worker-initials { width: 2rem; height: 2rem; border-radius: 50%; font-size: .72rem; }
+.workers-empty-icon { width: 3rem; height: 3rem; border-radius: .75rem; }
+.worker-mobile-label { display: none; }
+.worker-dialog-body { border-end-start-radius: .85rem; border-end-end-radius: .85rem; }
+
+@media (max-width: 70rem) {
+  .worker-filters { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+}
+@media (max-width: 44rem) {
+  .dashboard-welcome { min-height: 9rem; }
+  .worker-filters .worker-search, .worker-filter-actions { grid-column: 1 / -1; }
+  .worker-filter-actions > * { flex: 1; }
+  .worker-filters .dropdown-value { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .worker-table-wrap { overflow: visible; border: 0; background: transparent; }
+  .worker-table, .worker-table tbody { display: block; }
+  .worker-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .worker-table tbody { display: grid; gap: .75rem; }
+  .worker-table tbody tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: .65rem .75rem;
+    padding: .85rem;
+    border: 1px solid #dae2ed;
+    border-radius: .7rem;
+    background: #fff;
+  }
+  .worker-table tbody th, .worker-table tbody td { min-width: 0; padding: 0; border: 0; overflow-wrap: anywhere; }
+  .worker-table tbody th { grid-column: 1 / -1; margin-bottom: .15rem; }
+  .worker-table tbody td { display: grid; align-content: start; justify-items: start; gap: .2rem; }
+  .worker-mobile-label { display: block; color: var(--muted); font-size: .75rem; }
 }

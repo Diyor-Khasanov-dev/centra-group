@@ -13,7 +13,7 @@ export default async function Dashboard() {
   const t = messages[locale];
 
   return (
-    <div className="dashboard-heading">
+    <div className="dashboard-heading dashboard-welcome">
       <h1>{session.role === "director" ? t.helloDirector : `${t.hello}, ${session.fullName}.`}</h1>
       {session.role !== "director" && <p className="intro">{t[session.role]}</p>}
     </div>

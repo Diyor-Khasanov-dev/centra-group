@@ -3,13 +3,24 @@
 import Link from "next/link";
 import { useActionState, useState } from "react";
 import { messages, type Locale } from "@/lib/messages";
-import { workerRoles } from "@/lib/workers";
+import { workerRoles, type WorkerQuery } from "@/lib/workers";
 import type { WorkerRecord } from "@/lib/worker-data";
 import { Dropdown } from "@/app/ui/dropdown";
 import { manageWorker, saveWorker } from "./actions";
 
-export function WorkerForm({ locale, worker, today, page, closeUrl }: {
-  locale: Locale; worker?: WorkerRecord; today: string; page: number; closeUrl: string;
+function DirectoryContext({ query }: { query: WorkerQuery }) {
+  return (
+    <>
+      <input type="hidden" name="page" value={query.page} />
+      <input type="hidden" name="q" value={query.q} />
+      <input type="hidden" name="filterRole" value={query.role ?? ""} />
+      <input type="hidden" name="status" value={query.status ?? ""} />
+    </>
+  );
+}
+
+export function WorkerForm({ locale, worker, today, query, closeUrl }: {
+  locale: Locale; worker?: WorkerRecord; today: string; query: WorkerQuery; closeUrl: string;
 }) {
   const t = messages[locale];
   const [state, action, pending] = useActionState(saveWorker, {});
@@ -22,7 +33,7 @@ export function WorkerForm({ locale, worker, today, page, closeUrl }: {
 
   return (
     <form action={action} className="account-panel worker-form" aria-busy={pending}>
-      <input type="hidden" name="page" value={page} />
+      <DirectoryContext query={query} />
       {worker && <><input type="hidden" name="id" value={worker._id} /><input type="hidden" name="revision" value={worker.revision} /></>}
       <div className="setting-row">
         <label htmlFor="full-name">{t.fullName}</label>
@@ -71,14 +82,14 @@ export function WorkerForm({ locale, worker, today, page, closeUrl }: {
   );
 }
 
-export function WorkerAccess({ locale, worker, page }: { locale: Locale; worker: WorkerRecord; page: number }) {
+export function WorkerAccess({ locale, worker, query }: { locale: Locale; worker: WorkerRecord; query: WorkerQuery }) {
   const t = messages[locale];
   const [state, action, pending] = useActionState(manageWorker, {});
   const [confirmingDelete, setConfirmingDelete] = useState(false);
 
   return (
     <form action={action} className="account-panel worker-access" aria-busy={pending}>
-      <input type="hidden" name="page" value={page} />
+      <DirectoryContext query={query} />
       <input type="hidden" name="id" value={worker._id} />
       <input type="hidden" name="revision" value={worker.revision} />
       {confirmingDelete && <p className="worker-confirm" id="delete-warning">{t.confirmDelete}</p>}

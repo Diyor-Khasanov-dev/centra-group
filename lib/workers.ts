@@ -26,13 +26,26 @@ export function workerStatus(
   return "active";
 }
 
-export function parseWorkerPage(value: unknown) {
-  return typeof value === "string" && /^\d{1,5}$/.test(value) ? Math.max(1, Number(value)) : 1;
+export const workerStatuses = ["active", "blocked", "scheduled", "ended"] as const;
+export type WorkerStatus = typeof workerStatuses[number];
+
+export type WorkerQuery = { page: number; q: string; role?: WorkerRole; status?: WorkerStatus };
+
+export function parseWorkerQuery(values: { page?: unknown; q?: unknown; role?: unknown; status?: unknown }): WorkerQuery {
+  return {
+    page: typeof values.page === "string" && /^\d{1,5}$/.test(values.page) ? Math.max(1, Number(values.page)) : 1,
+    q: typeof values.q === "string" ? values.q.trim().slice(0, 80) : "",
+    role: isWorkerRole(values.role) ? values.role : undefined,
+    status: workerStatuses.find((status) => status === values.status),
+  };
 }
 
-export function workerListUrl(page = 1, worker?: string) {
+export function workerListUrl(query: WorkerQuery = { page: 1, q: "" }, worker?: string) {
   const params = new URLSearchParams();
-  if (page !== 1) params.set("page", String(page));
+  if (query.page !== 1) params.set("page", String(query.page));
+  if (query.q) params.set("q", query.q);
+  if (query.role) params.set("role", query.role);
+  if (query.status) params.set("status", query.status);
   if (worker) params.set("worker", worker);
   return `/dashboard/workers${params.size ? `?${params}` : ""}`;
 }
