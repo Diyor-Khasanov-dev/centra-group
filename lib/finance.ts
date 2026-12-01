@@ -1,4 +1,8 @@
-import type { Role } from "./workers";
+import { isEmploymentDate, type Role } from "./workers";
+
+export const currencies = ["UZS", "USD"] as const;
+export type Currency = typeof currencies[number];
+export const rateScale = 10000;
 
 export const entryKinds = ["income", "expense"] as const;
 export const paymentMethods = ["cash", "transfer"] as const;
@@ -7,18 +11,21 @@ export type EntryKind = typeof entryKinds[number];
 export type PaymentMethod = typeof paymentMethods[number];
 export type FinanceSort = typeof financeSorts[number];
 
-export type FinanceQuery = { page: number; sort: FinanceSort; kind?: EntryKind; method?: PaymentMethod };
+export type FinanceQuery = { page: number; sort: FinanceSort; kind?: EntryKind; method?: PaymentMethod; display: Currency; start?: string; end?: string };
 
 export function canManageFinance(role: Role) {
   return role === "director" || role === "accountant";
 }
 
-export function parseFinanceQuery(values: { page?: unknown; sort?: unknown; kind?: unknown; method?: unknown }): FinanceQuery {
+export function parseFinanceQuery(values: { page?: unknown; sort?: unknown; kind?: unknown; method?: unknown; display?: unknown; start?: unknown; end?: unknown }): FinanceQuery {
   return {
     page: typeof values.page === "string" && /^\d{1,5}$/.test(values.page) ? Math.max(1, Number(values.page)) : 1,
     sort: financeSorts.find((value) => value === values.sort) ?? "newest",
     kind: entryKinds.find((value) => value === values.kind),
     method: paymentMethods.find((value) => value === values.method),
+    display: values.display === "USD" ? "USD" : "UZS",
+    start: typeof values.start === "string" && isEmploymentDate(values.start) ? values.start : undefined,
+    end: typeof values.end === "string" && isEmploymentDate(values.end) ? values.end : undefined,
   };
 }
 
@@ -30,6 +37,9 @@ export function financeUrl(query?: FinanceQuery, entry?: string) {
   if (query && query.sort !== "newest") params.set("sort", query.sort);
   if (query?.kind) params.set("kind", query.kind);
   if (query?.method) params.set("method", query.method);
+  if (query?.display === "USD") params.set("display", query.display);
+  if (query?.start) params.set("start", query.start);
+  if (query?.end) params.set("end", query.end);
   if (entry) params.set("entry", entry);
   return params.size ? `${financePath}?${params}` : financePath;
 }
@@ -45,4 +55,26 @@ export function parseAmount(value: string) {
 export function amountField(minorUnits: string) {
   const value = BigInt(minorUnits);
   return `${value / BigInt(100)}.${(value % BigInt(100)).toString().padStart(2, "0")}`;
+}
+
+export function parseRate(value: string) {
+  const match = /^(\d{1,9})(?:[.,](\d{1,4}))?$/.exec(value.trim());
+  if (!match) return null;
+  const scaled = Number(match[1]) * rateScale + Number((match[2] ?? "").padEnd(4, "0"));
+  return scaled > 0 ? scaled : null;
+}
+
+export function rateField(scaled: number) {
+  return (scaled / rateScale).toFixed(4).replace(/0+$/, "").replace(/\.$/, "");
+}
+
+export function convertTotals(uzs: bigint, usd: bigint, currency: Currency, rate: number | null) {
+  if (rate === null) return currency === "UZS" ? (usd === BigInt(0) ? uzs : null) : (uzs === BigInt(0) ? usd : null);
+  const scale = BigInt(rateScale);
+  const exchange = BigInt(rate);
+  const numerator = uzs * scale + usd * exchange;
+  const denominator = currency === "UZS" ? scale : exchange;
+  const absolute = numerator < BigInt(0) ? -numerator : numerator;
+  const rounded = (absolute + denominator / BigInt(2)) / denominator;
+  return numerator < BigInt(0) ? -rounded : rounded;
 }

@@ -23,6 +23,10 @@ Worker access starts on the employment start date and includes the optional end 
 
 ## Finance
 
-Directors and accountants share the ledger at `/dashboard/finance`. Record income or expenses in UZS and choose cash or transfer. The summary covers all recorded dates and shows income, expenses, and the difference for each payment method. Filters and sorting apply to the transaction list.
+Directors and accountants share the ledger at `/dashboard/finance`. Record income and expenses in UZS or USD and choose cash or transfer. The reporting currency and the manually entered UZS-per-USD rate determine the all-time totals and converted balances. An updated rate changes reporting totals. Each entry keeps its original currency and amount. Existing entries without a currency are treated as UZS.
 
-Entries store exact amounts in tiyin in the `finance_entries` collection. The running application needs read and write access to that collection. Deleting an entry removes it from the ledger and its totals while retaining the deleted record and deletion metadata in MongoDB.
+Date filters apply to the transaction list. Both dates define an inclusive range. A start date alone shows that day only. An end date alone shows operations through that date.
+
+Accountants can download a template, import `.xlsx` files, and export the filtered ledger across pages. A workbook contains one sheet with the headers `name, amount, currency, date, kind, method`, up to 1,000 rows and 512 KiB for uploads. Dates use YYYY-MM-DD. Currency codes are UZS and USD, operation types are income and expense, and payment methods are cash and transfer. Imports add entries. Repeating the same set of rows is detected and skipped. Imported entries are visible to both roles.
+
+The application needs read and write access to `finance_entries`, `finance_settings`, and `finance_imports`. Excel import requires MongoDB Atlas, a replica set, or a sharded cluster so a workbook can be committed atomically. Amounts are stored in integer minor units. Deleting an entry removes it from the ledger and its totals while retaining deletion metadata.

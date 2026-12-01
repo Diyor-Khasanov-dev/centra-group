@@ -1,15 +1,16 @@
 import { randomUUID } from "node:crypto";
-import { ArrowDownLeft, ArrowUpRight, ChevronRight, Plus, WalletCards } from "lucide-react";
+import { ArrowDownLeft, ArrowUpRight, ChevronRight, Download, Plus, Upload, WalletCards } from "lucide-react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { RouteDialog } from "@/app/ui/route-dialog";
-import { financeTotals, findFinance, listFinance, requireFinance } from "@/lib/finance-data";
-import { financeUrl, parseFinanceQuery, paymentMethods } from "@/lib/finance";
+import { financeTotals, findFinance, getFinanceRate, listFinance, requireFinance } from "@/lib/finance-data";
+import { convertTotals, financeUrl, parseFinanceQuery, paymentMethods, rateField, type Currency } from "@/lib/finance";
 import { getLocale } from "@/lib/locale";
 import { messages } from "@/lib/messages";
 import { employmentToday } from "@/lib/workers";
-import { EntryDelete, EntryForm } from "./entry-form";
-import { FinanceFilters } from "./finance-filters";
+import { EntryDelete, EntryForm, RateForm } from "./entry-form";
+import { ExcelImport } from "./excel-tools";
+import { FinanceFilters, ReportCurrency } from "./finance-filters";
 
 const pageSize = 25;
 
@@ -18,37 +19,52 @@ export async function generateMetadata() {
 }
 
 export default async function FinancePage({ searchParams }: PageProps<"/dashboard/finance">) {
-  await requireFinance();
+  const account = await requireFinance();
+  const canUseExcel = account.role === "accountant";
   const [locale, params] = await Promise.all([getLocale(), searchParams]);
   const t = messages[locale];
   const query = parseFinanceQuery(params);
   const numberLocale = locale === "uz" ? "uz-Latn-UZ" : "ru-RU";
   const selection = typeof params.entry === "string" ? params.entry : null;
   const closeUrl = financeUrl(query);
+  const rateRecord = await getFinanceRate();
+  const rate = rateRecord?.rate ?? null;
+  const importOpen = selection === "import" && canUseExcel;
   const [entries, totals, entry] = await Promise.all([
-    listFinance(query, pageSize, locale),
+    listFinance(query, pageSize, locale, rate),
     financeTotals(),
     selection && /^[0-9a-f-]{36}$/.test(selection) ? findFinance(selection) : null,
   ]);
-  if (selection && selection !== "new" && !entry) redirect(closeUrl);
+  if (selection && selection !== "new" && selection !== "rate" && !importOpen && !entry) redirect(closeUrl);
+  const exportQuery = financeUrl({ ...query, page: 1 }).split("?")[1];
+  const exportUrl = `/dashboard/finance/excel${exportQuery ? `?${exportQuery}` : ""}`;
 
   const dateFormat = new Intl.DateTimeFormat(numberLocale, { dateStyle: "medium", timeZone: "UTC" });
-  const currency = new Intl.NumberFormat(numberLocale, {
-    style: "currency", currency: "UZS", minimumFractionDigits: 2, maximumFractionDigits: 2,
-  });
-  function money(minor: bigint) {
+  const formatters = {
+    UZS: new Intl.NumberFormat(numberLocale, { style: "currency", currency: "UZS", minimumFractionDigits: 2, maximumFractionDigits: 2 }),
+    USD: new Intl.NumberFormat(numberLocale, { style: "currency", currency: "USD", minimumFractionDigits: 2, maximumFractionDigits: 2 }),
+  };
+  function money(minor: bigint | null, currency: Currency = query.display) {
+    if (minor === null) return "—";
     const hundred = BigInt(100);
     const whole = minor / hundred;
     const remainder = minor % hundred;
-    return currency.formatToParts(whole === BigInt(0) && minor < BigInt(0) ? -0 : whole)
+    return formatters[currency].formatToParts(whole === BigInt(0) && minor < BigInt(0) ? -0 : whole)
       .map((part) => part.type === "fraction" ? (remainder < BigInt(0) ? -remainder : remainder).toString().padStart(2, "0") : part.value)
       .join("");
   }
   const summaries = [
-    { key: "income", icon: ArrowDownLeft, cash: totals.cash.income, transfer: totals.transfer.income },
-    { key: "expense", icon: ArrowUpRight, cash: totals.cash.expense, transfer: totals.transfer.expense },
-    { key: "balance", icon: WalletCards, cash: totals.cash.income - totals.cash.expense, transfer: totals.transfer.income - totals.transfer.expense },
+    { key: "income", icon: ArrowDownLeft },
+    { key: "expense", icon: ArrowUpRight },
+    { key: "balance", icon: WalletCards },
   ] as const;
+  function summary(key: typeof summaries[number]["key"], methods: readonly typeof paymentMethods[number][]) {
+    const sum = (currency: Currency) => methods.reduce((total, method) => {
+      const parts = totals[method];
+      return total + (key === "balance" ? parts.income[currency] - parts.expense[currency] : parts[key][currency]);
+    }, BigInt(0));
+    return money(convertTotals(sum("UZS"), sum("USD"), query.display, rate));
+  }
 
   return (
     <section aria-labelledby="finance-heading">
@@ -57,20 +73,39 @@ export default async function FinancePage({ searchParams }: PageProps<"/dashboar
           <h1 id="finance-heading">{t.finance}</h1>
           <p className="intro">{t.financeDescription}</p>
         </div>
-        <Link id="finance-trigger-new" href={financeUrl(query, "new")} scroll={false} className="button-link button-primary">
-          <Plus size={17} aria-hidden="true" /> {t.addEntry}
-        </Link>
+        <div className="finance-toolbar">
+          {canUseExcel && (
+            <>
+              <Link id="finance-trigger-import" href={financeUrl(query, "import")} scroll={false} className="button-link button-secondary">
+                <Upload size={17} aria-hidden="true" /> {t.excelImport}
+              </Link>
+              <a href={exportUrl} className="button-link button-secondary"><Download size={17} aria-hidden="true" /> {t.excelExport}</a>
+            </>
+          )}
+          <Link id="finance-trigger-new" href={financeUrl(query, "new")} scroll={false} className="button-link button-primary">
+            <Plus size={17} aria-hidden="true" /> {t.addEntry}
+          </Link>
+        </div>
       </header>
       <section className="finance-summary" aria-labelledby="finance-summary-heading">
-        <h2 id="finance-summary-heading">{t.financeTotals}</h2>
+        <div className="finance-summary-header">
+          <h2 id="finance-summary-heading">{t.financeTotals}</h2>
+          <div className="finance-toolbar">
+            <Link id="finance-trigger-rate" href={financeUrl(query, "rate")} scroll={false} className="button-link button-secondary">
+              {rate === null ? t.editRate : `1 USD = ${rateField(rate)} UZS`}
+            </Link>
+            <ReportCurrency locale={locale} query={query} />
+          </div>
+        </div>
+        <p className="finance-rate-note field-help">{rate === null ? t.noRate : t.rateHint}</p>
         <div className="finance-cards">
-          {summaries.map(({ key, icon: Icon, cash, transfer }) => (
+          {summaries.map(({ key, icon: Icon }) => (
             <div key={key} className="finance-card" data-summary={key}>
               <div className="finance-card-heading"><Icon size={19} aria-hidden="true" /><h3>{t[key]}</h3></div>
-              <p className="finance-total">{money(cash + transfer)}</p>
+              <p className="finance-total">{summary(key, paymentMethods)}</p>
               <dl>
                 {paymentMethods.map((method) => (
-                  <div key={method}><dt>{t[method]}</dt><dd>{money(method === "cash" ? cash : transfer)}</dd></div>
+                  <div key={method}><dt>{t[method]}</dt><dd>{summary(key, [method])}</dd></div>
                 ))}
               </dl>
             </div>
@@ -80,6 +115,9 @@ export default async function FinancePage({ searchParams }: PageProps<"/dashboar
       <section aria-labelledby="finance-entries-heading">
         <h2 id="finance-entries-heading" className="finance-section-title">{t.entries}</h2>
         <FinanceFilters key={financeUrl({ ...query, page: 1 })} query={query} locale={locale} />
+        {query.start && query.end && query.start > query.end && <p className="form-error" role="alert">{t.invalidDateRange}</p>}
+        {rate === null && (query.sort === "largest" || query.sort === "smallest") &&
+          <p className="finance-rate-note field-help">{t.rateSortHint}</p>}
         {entries.length ? (
           <div className="records-table-wrap" role="region" aria-label={t.entries} tabIndex={0}>
             <table className="records-table finance-table" role="table">
@@ -100,7 +138,7 @@ export default async function FinancePage({ searchParams }: PageProps<"/dashboar
                     <td role="cell"><span className="record-mobile-label" aria-hidden="true">{t.date}</span>{dateFormat.format(new Date(item.date))}</td>
                     <td role="cell" className="finance-amount" data-kind={item.kind}>
                       <span className="record-mobile-label" aria-hidden="true">{t.amount}</span>
-                      <span>{item.kind === "income" ? "+" : "−"}{money(BigInt(item.amount))}</span>
+                      <span>{item.kind === "income" ? "+" : "−"}{money(BigInt(item.amount), item.currency)}</span>
                     </td>
                   </tr>
                 ))}
@@ -116,6 +154,18 @@ export default async function FinancePage({ searchParams }: PageProps<"/dashboar
           </nav>
         )}
       </section>
+      {selection === "rate" && (
+        <RouteDialog title={t.exchangeRate} closeLabel={t.close} closeUrl={closeUrl} queryParam="entry"
+          triggerId="finance-trigger-rate" fallbackTriggerId="finance-trigger-new">
+          <RateForm locale={locale} query={query} closeUrl={closeUrl} current={rateRecord ? { rate: rateRecord.rate, revision: rateRecord.revision } : null} />
+        </RouteDialog>
+      )}
+      {importOpen && (
+        <RouteDialog title={t.excelImport} closeLabel={t.close} closeUrl={closeUrl} queryParam="entry"
+          triggerId="finance-trigger-import" fallbackTriggerId="finance-trigger-new">
+          <ExcelImport locale={locale} />
+        </RouteDialog>
+      )}
       {(selection === "new" || entry) && (
         <RouteDialog key={selection} title={entry ? t.editEntry : t.addEntry} closeLabel={t.close} closeUrl={closeUrl}
           queryParam="entry" triggerId={`finance-trigger-${selection}`} fallbackTriggerId="finance-trigger-new">
