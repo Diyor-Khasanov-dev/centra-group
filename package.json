@@ -10,6 +10,7 @@
     "seed:director": "node --env-file-if-exists=.env.local scripts/seed-director.mjs"
   },
   "dependencies": {
+    "@radix-ui/react-select": "^2.4.1",
     "jose": "^6.2.18",
     "lucide-react": "^1.84.0",
     "mongodb": "^7.9.1",

@@ -5,9 +5,12 @@ import { useActionState, useState } from "react";
 import { messages, type Locale } from "@/lib/messages";
 import { workerRoles } from "@/lib/workers";
 import type { WorkerRecord } from "@/lib/worker-data";
+import { Dropdown } from "@/app/ui/dropdown";
 import { manageWorker, saveWorker } from "./actions";
 
-export function WorkerForm({ locale, worker, today }: { locale: Locale; worker?: WorkerRecord; today: string }) {
+export function WorkerForm({ locale, worker, today, page, closeUrl }: {
+  locale: Locale; worker?: WorkerRecord; today: string; page: number; closeUrl: string;
+}) {
   const t = messages[locale];
   const [state, action, pending] = useActionState(saveWorker, {});
   const [ongoing, setOngoing] = useState(!worker?.endDate);
@@ -19,6 +22,7 @@ export function WorkerForm({ locale, worker, today }: { locale: Locale; worker?:
 
   return (
     <form action={action} className="account-panel worker-form" aria-busy={pending}>
+      <input type="hidden" name="page" value={page} />
       {worker && <><input type="hidden" name="id" value={worker._id} /><input type="hidden" name="revision" value={worker.revision} /></>}
       <div className="setting-row">
         <label htmlFor="full-name">{t.fullName}</label>
@@ -27,10 +31,8 @@ export function WorkerForm({ locale, worker, today }: { locale: Locale; worker?:
       </div>
       <div className="setting-row">
         <label htmlFor="worker-role">{t.role}</label>
-        <select id="worker-role" name="role" required value={role} onChange={(e) => setRole(e.target.value)}>
-          <option value="" disabled>{t.role}</option>
-          {workerRoles.map((option) => <option key={option} value={option}>{t[option]}</option>)}
-        </select>
+        <Dropdown id="worker-role" name="role" value={role} required onChange={setRole}
+          placeholder={t.role} options={workerRoles.map((option) => ({ value: option, label: t[option] }))} />
       </div>
       <div className="setting-row">
         <label htmlFor="worker-username">{t.username}</label>
@@ -62,20 +64,21 @@ export function WorkerForm({ locale, worker, today }: { locale: Locale; worker?:
       </div>
       {state.error && <p className="form-error worker-form-error" role="alert">{t[state.error]}</p>}
       <div className="account-actions">
-        <Link href="/dashboard/workers" className="button-link button-secondary">{t.cancel}</Link>
+        <Link href={closeUrl} replace scroll={false} className="button-link button-secondary">{t.cancel}</Link>
         <button type="submit" className="button-primary" disabled={pending}>{pending ? t.saving : t.save}</button>
       </div>
     </form>
   );
 }
 
-export function WorkerAccess({ locale, worker }: { locale: Locale; worker: WorkerRecord }) {
+export function WorkerAccess({ locale, worker, page }: { locale: Locale; worker: WorkerRecord; page: number }) {
   const t = messages[locale];
   const [state, action, pending] = useActionState(manageWorker, {});
   const [confirmingDelete, setConfirmingDelete] = useState(false);
 
   return (
     <form action={action} className="account-panel worker-access" aria-busy={pending}>
+      <input type="hidden" name="page" value={page} />
       <input type="hidden" name="id" value={worker._id} />
       <input type="hidden" name="revision" value={worker.revision} />
       {confirmingDelete && <p className="worker-confirm" id="delete-warning">{t.confirmDelete}</p>}
