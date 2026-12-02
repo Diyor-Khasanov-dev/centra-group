@@ -1,6 +1,7 @@
 import "server-only";
 
 import { notFound, redirect } from "next/navigation";
+import type { Unit } from "./quantity";
 import { getDatabase } from "./database";
 import { getSession } from "./session";
 import { canViewWarehouse, type Movement, type MovementKind, type Product, type ProductSummary } from "./warehouse";
@@ -33,7 +34,7 @@ export function ensureProductIndex() {
 
 export function getProducts() {
   return warehouseProducts().find<ProductSummary>({}, {
-    projection: { name: 1, threshold: 1, quantity: 1 },
+    projection: { name: 1, unit: 1, threshold: 1, quantity: 1 },
   }).toArray();
 }
 
@@ -45,7 +46,7 @@ type ProductDetails = ProductSummary & {
 export function getProduct(id: string) {
   return warehouseProducts().findOne<ProductDetails>({ _id: id }, {
     projection: {
-      name: 1, revision: 1, threshold: 1, quantity: 1,
+      name: 1, unit: 1, revision: 1, threshold: 1, quantity: 1,
       "movements.id": 1, "movements.kind": 1, "movements.quantity": 1, "movements.createdAt": 1,
     },
   });
@@ -53,10 +54,10 @@ export function getProduct(id: string) {
 
 export function getMovementCounts(start: string, end: string) {
   const range = { $gte: start, $lte: end };
-  return warehouseProducts().aggregate<{ _id: { day: string; kind: MovementKind }; quantity: number }>([
+  return warehouseProducts().aggregate<{ _id: { day: string; kind: MovementKind; unit: Unit }; quantity: number }>([
     { $match: { movements: { $elemMatch: { day: range } } } },
     { $unwind: "$movements" },
     { $match: { "movements.day": range } },
-    { $group: { _id: { day: "$movements.day", kind: "$movements.kind" }, quantity: { $sum: "$movements.quantity" } } },
+    { $group: { _id: { day: "$movements.day", kind: "$movements.kind", unit: { $ifNull: ["$unit", "pieces"] } }, quantity: { $sum: "$movements.quantity" } } },
   ]).toArray();
 }

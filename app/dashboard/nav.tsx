@@ -1,6 +1,6 @@
 "use client";
 
-import { ClipboardCheck, LayoutDashboard, LogOut, Menu, PanelLeftClose, UserRound, UsersRound, WalletCards, Warehouse, X } from "lucide-react";
+import { ClipboardCheck, Truck, LayoutDashboard, LogOut, Menu, PanelLeftClose, UserRound, UsersRound, WalletCards, Warehouse, X } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -13,12 +13,14 @@ import { signOut } from "./sign-out";
 import { messages, type Locale } from "@/lib/messages";
 import { canViewFinance, financePath } from "@/lib/finance";
 import { canViewWarehouse, warehousePath } from "@/lib/warehouse";
+import { supplyPath } from "@/lib/supply";
 import type { Role } from "@/lib/workers";
 
 const destinations = [
   { href: "/dashboard", label: "dashboard", icon: LayoutDashboard },
   { href: financePath, label: "finance", icon: WalletCards },
   { href: warehousePath, label: "warehouse", icon: Warehouse },
+  { href: supplyPath, label: "supply", icon: Truck },
   { href: approvalsPath, label: "approvals", icon: ClipboardCheck },
   { href: "/dashboard/workers", label: "workers", icon: UsersRound },
 ] as const;

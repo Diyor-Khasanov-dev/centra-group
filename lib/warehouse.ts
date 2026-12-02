@@ -1,3 +1,4 @@
+import type { Unit } from "./quantity";
 import type { Role } from "./workers";
 
 export const warehousePath = "/dashboard/warehouse";
@@ -26,13 +27,14 @@ export type Product = {
   _id: string;
   name: string;
   nameKey: string;
+  unit?: Unit;
   threshold: number;
   quantity: number;
   revision: number;
   movements: Movement[];
 };
 
-export type ProductSummary = Pick<Product, "_id" | "name" | "threshold" | "quantity">;
+export type ProductSummary = Pick<Product, "_id" | "name" | "threshold" | "quantity" | "unit">;
 
 export const warehouseViews = ["products", "lowStock", "outOfStock"] as const;
 export type WarehouseView = typeof warehouseViews[number];

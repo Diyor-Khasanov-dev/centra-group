@@ -866,3 +866,9 @@ button:disabled { cursor: wait; opacity: .75; }
 .dashboard-shell[data-collapsed="true"] .approval-badge { position: absolute; inset: 0 .05rem auto auto; }
 .dashboard-nav a { position: relative; }
 .finance-entry-rate { display: block; margin-top: .2rem; }
+
+.supply-table td { overflow-wrap: anywhere; }
+.supply-table tbody th { min-width: 4.5rem; }
+.supply-verify { margin-top: .4rem; }
+.worker-status[data-status="verified"] { background: #e5f4eb; color: #185636; }
+.worker-status[data-status="unverified"] { background: var(--gold-soft); color: var(--gold-ink); }

@@ -7,6 +7,7 @@ import { approvalStatus } from "@/lib/approval-data";
 import type { ApprovalTarget } from "@/lib/approvals";
 import { RouteDialog } from "@/app/ui/route-dialog";
 import { getLocale } from "@/lib/locale";
+import { formatQuantity } from "@/lib/quantity";
 import { messages } from "@/lib/messages";
 import { getProduct, requireWarehouseAccess } from "@/lib/warehouse-data";
 import { isWarehouseId, productUrl, stockStatus, warehousePath } from "@/lib/warehouse";
@@ -27,7 +28,8 @@ export default async function ProductPage({ params, searchParams }: PageProps<"/
   if (!product) notFound();
   const t = messages[locale];
   const numberLocale = locale === "ru" ? "ru-RU" : "uz-Latn-UZ";
-  const number = new Intl.NumberFormat(numberLocale);
+  const unit = product.unit ?? "pieces";
+  const quantity = (value: number) => `${formatQuantity(value, unit, numberLocale)} ${t[unit]}`;
   const date = new Intl.DateTimeFormat(numberLocale, { dateStyle: "medium", timeZone: "Asia/Tashkent" });
   const pages = Math.max(1, Math.ceil(product.movements.length / pageSize));
   const parsedPage = typeof query.page === "string" && /^\d{1,3}$/.test(query.page) ? Number(query.page) : 1;
@@ -38,7 +40,7 @@ export default async function ProductPage({ params, searchParams }: PageProps<"/
   const current = product.movements.find((movement) => movement.id === (removing ? selection?.slice(7) : selection));
   const deletingProduct = selection === "remove" && product.movements.length === 0;
   if (selection && selection !== "new" && selection !== "product" && !current && !deletingProduct) redirect(closeUrl);
-  const details = { _id: id, name: product.name, threshold: product.threshold, revision: product.revision };
+  const details = { _id: id, name: product.name, unit, threshold: product.threshold, revision: product.revision };
   const movement = current && { id: current.id, kind: current.kind, quantity: current.quantity };
   const approvalTarget: ApprovalTarget | null = deletingProduct || selection === "product"
     ? { scope: "product", id, revision: product.revision, operation: deletingProduct ? "delete" : "edit" }
@@ -63,7 +65,7 @@ export default async function ProductPage({ params, searchParams }: PageProps<"/
         </div>}
       </header>
       <dl className="finance-card stock-product-summary">
-        {([[t.onHand, number.format(product.quantity)], [t.lowThreshold, number.format(product.threshold)],
+        {([[t.onHand, quantity(product.quantity)], [t.lowThreshold, quantity(product.threshold)],
           [t.status, t[status]]] as const).map(([label, value]) => (
           <div key={label}><dt>{label}</dt><dd>{value}</dd></div>
         ))}
@@ -83,7 +85,7 @@ export default async function ProductPage({ params, searchParams }: PageProps<"/
                       <span className="worker-name">{t[item.kind]}</span><ChevronRight size={15} aria-hidden="true" />
                     </Link> : t[item.kind]}</th>
                     <td role="cell"><span className="record-mobile-label" aria-hidden="true">{t.date}</span>{date.format(item.createdAt)}</td>
-                    <td role="cell"><span className="record-mobile-label" aria-hidden="true">{t.quantity}</span>{item.kind === "receipt" ? "+" : "−"}{number.format(item.quantity)}</td>
+                    <td role="cell"><span className="record-mobile-label" aria-hidden="true">{t.quantity}</span>{item.kind === "receipt" ? "+" : "−"}{quantity(item.quantity)}</td>
                   </tr>
                 ))}
               </tbody>

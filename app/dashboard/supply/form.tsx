@@ -1,0 +1,104 @@
+"use client";
+
+import Link from "next/link";
+import { useActionState, useState } from "react";
+import { Dropdown } from "@/app/ui/dropdown";
+import { amountField, parseAmount } from "@/lib/finance";
+import { messages, type Locale } from "@/lib/messages";
+import { parseQuantity, quantityField, units, unitScale, type Unit } from "@/lib/quantity";
+import { supplyMoney, supplyTotal, supplyUrl, type SupplyExpense } from "@/lib/supply";
+import { deleteSupply, saveSupply, verifySupply } from "./actions";
+
+type Entry = Omit<SupplyExpense, "createdAt" | "updatedAt" | "deletedAt" | "verifiedAt" | "supplierId">;
+
+function Fields({ id, revision, page }: { id: string; revision?: number; page: number }) {
+  return <>
+    <input type="hidden" name="id" value={id} />
+    <input type="hidden" name="page" value={page} />
+    {revision !== undefined && <input type="hidden" name="revision" value={revision} />}
+  </>;
+}
+
+export function SupplyForm({ id, entry, page, locale, today, recipients }: {
+  id: string; entry?: Entry; page: number; locale: Locale; today: string;
+  recipients: { value: string; label: string }[];
+}) {
+  const t = messages[locale];
+  const [state, action, pending] = useActionState(saveSupply, {});
+  const [entryId] = useState(id);
+  const [date, setDate] = useState(entry?.date ?? today);
+  const [product, setProduct] = useState(entry?.product ?? "");
+  const [from, setFrom] = useState(entry?.from ?? "");
+  const [unit, setUnit] = useState<Unit>(entry?.unit ?? "pieces");
+  const [quantity, setQuantity] = useState(entry ? quantityField(entry.quantity, entry.unit) : "");
+  const [price, setPrice] = useState(entry ? amountField(entry.price) : "");
+  const [recipient, setRecipient] = useState(recipients.some(({ value }) => value === entry?.recipientId) ? entry?.recipientId ?? "" : "");
+  const parsedQuantity = parseQuantity(quantity, unit);
+  const parsedPrice = parseAmount(price);
+  const total = parsedQuantity === null || parsedPrice === null ? "—"
+    : supplyMoney(supplyTotal(parsedQuantity, unitScale(unit), parsedPrice.toString()), locale === "ru" ? "ru-RU" : "uz-Latn-UZ");
+
+  return (
+    <form action={action} className="account-panel worker-form" aria-busy={pending}>
+      <Fields id={entryId} revision={entry?.revision} page={page} />
+      <div className="setting-row"><label htmlFor="supply-date">{t.date}</label>
+        <input id="supply-date" name="date" type="date" required value={date} onChange={(event) => setDate(event.target.value)} />
+      </div>
+      <div className="setting-row"><label htmlFor="supply-product">{t.purchaseProduct}</label>
+        <input id="supply-product" name="product" required maxLength={120} value={product} onChange={(event) => setProduct(event.target.value)} />
+      </div>
+      <div className="setting-row"><label htmlFor="supply-unit">{t.unit}</label>
+        <Dropdown id="supply-unit" name="unit" value={unit} onChange={(value) => setUnit(value as Unit)}
+          options={units.map((value) => ({ value, label: t[value] }))} />
+      </div>
+      <div className="setting-row"><label htmlFor="supply-quantity">{t.quantity}</label>
+        <input id="supply-quantity" name="quantity" inputMode="decimal" required maxLength={11} value={quantity}
+          onChange={(event) => setQuantity(event.target.value)} />
+      </div>
+      <div className="setting-row"><label htmlFor="supply-price">{t.unitPrice} (UZS)</label>
+        <input id="supply-price" name="price" inputMode="decimal" required maxLength={15} value={price}
+          onChange={(event) => setPrice(event.target.value)} />
+      </div>
+      <div className="setting-row"><span>{t.supplyTotal}</span><output htmlFor="supply-quantity supply-price">{total}</output></div>
+      <div className="setting-row"><label htmlFor="supply-from">{t.supplyFrom}</label>
+        <input id="supply-from" name="from" required maxLength={120} value={from} onChange={(event) => setFrom(event.target.value)} />
+      </div>
+      <div className="setting-row"><label htmlFor="supply-recipient">{t.supplyRecipient}</label>
+        {recipients.length ? <Dropdown id="supply-recipient" name="recipient" value={recipient} onChange={setRecipient}
+          placeholder={t.supplyRecipient} options={recipients} required /> : <p className="field-help">{t.noWarehouseRecipients}</p>}
+      </div>
+      {state.error && <p className="form-error worker-form-error" role="alert">{t[state.error]}</p>}
+      <div className="account-actions">
+        <Link href={supplyUrl(page)} replace scroll={false} className="button-link button-secondary">{t.cancel}</Link>
+        <button type="submit" className="button-primary" disabled={pending || !recipient}>{pending ? t.saving : t.save}</button>
+      </div>
+    </form>
+  );
+}
+
+export function SupplyDelete({ id, revision, page, locale }: { id: string; revision: number; page: number; locale: Locale }) {
+  const t = messages[locale];
+  const [state, action, pending] = useActionState(deleteSupply, {});
+  return (
+    <form action={action} className="account-panel worker-access" aria-busy={pending}>
+      <Fields id={id} revision={revision} page={page} />
+      <p className="worker-confirm">{t.confirmSupplyDelete}</p>
+      {state.error && <p className="form-error worker-form-error" role="alert">{t[state.error]}</p>}
+      <div className="account-actions">
+        <button type="submit" className="button-secondary button-danger" disabled={pending}>{t.supplyDelete}</button>
+      </div>
+    </form>
+  );
+}
+
+export function SupplyVerify({ id, revision, page, locale }: { id: string; revision: number; page: number; locale: Locale }) {
+  const t = messages[locale];
+  const [state, action, pending] = useActionState(verifySupply, {});
+  return (
+    <form action={action} className="supply-verify" aria-busy={pending}>
+      <Fields id={id} revision={revision} page={page} />
+      <button type="submit" className="button-secondary" disabled={pending}>{t.verifySupply}</button>
+      {state.error && <p className="field-help" role="alert">{t[state.error]}</p>}
+    </form>
+  );
+}

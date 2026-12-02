@@ -3,11 +3,12 @@
 import Link from "next/link";
 import { useActionState, useState } from "react";
 import { Dropdown } from "@/app/ui/dropdown";
+import { quantityField, units, type Unit } from "@/lib/quantity";
 import { messages, type Locale } from "@/lib/messages";
 import { movementKinds, productUrl, type Movement, type Product } from "@/lib/warehouse";
 import { changeMovement, createMovement, deleteProduct, saveProduct } from "./actions";
 
-type Details = Pick<Product, "_id" | "name" | "threshold" | "revision">;
+type Details = Pick<Product, "_id" | "name" | "threshold" | "revision" | "unit">;
 type EditableMovement = Pick<Movement, "id" | "kind" | "quantity">;
 
 function TargetFields({ id, revision, page }: { id: string; revision?: number; page?: number }) {
@@ -24,7 +25,7 @@ export function ProductForm({ locale, closeUrl, product }: {
   const t = messages[locale];
   const [state, action, pending] = useActionState(saveProduct, {});
   const [name, setName] = useState(product.name);
-  const [threshold, setThreshold] = useState(String(product.threshold));
+  const [threshold, setThreshold] = useState(quantityField(product.threshold, product.unit));
 
   return (
     <form action={action} className="account-panel worker-form" aria-busy={pending}>
@@ -36,7 +37,7 @@ export function ProductForm({ locale, closeUrl, product }: {
       <div className="setting-row">
         <label htmlFor="stock-threshold">{t.lowThreshold}</label>
         <input id="stock-threshold" name="threshold" type="number" value={threshold}
-          onChange={(event) => setThreshold(event.target.value)} min={0} max={1000000} step={1} required />
+          onChange={(event) => setThreshold(event.target.value)} min={0} max={1000000} step={product.unit === "pieces" || !product.unit ? 1 : 0.001} required />
       </div>
       {state.error && <p className="form-error worker-form-error" role="alert">{t[state.error]}</p>}
       <div className="account-actions">
@@ -58,7 +59,8 @@ export function MovementForm({ locale, id, closeUrl, product, movement, page, su
   const [name, setName] = useState(product?.name ?? "");
   const [movementId] = useState(id);
   const [kind, setKind] = useState<string>(movement?.kind ?? "receipt");
-  const [quantity, setQuantity] = useState(movement ? String(movement.quantity) : "");
+  const [unit, setUnit] = useState<Unit>(product?.unit ?? "pieces");
+  const [quantity, setQuantity] = useState(movement ? quantityField(movement.quantity, product?.unit) : "");
 
   return (
     <form action={action} className="account-panel worker-form" aria-busy={pending}>
@@ -79,9 +81,15 @@ export function MovementForm({ locale, id, closeUrl, product, movement, page, su
           options={movementKinds.map((value) => ({ value, label: t[value] }))} />
       </div>
       <div className="setting-row">
+        <label htmlFor="movement-unit">{t.unit}</label>
+        {movement ? <input id="movement-unit" value={t[unit]} readOnly />
+          : <Dropdown id="movement-unit" name="unit" value={unit} onChange={(value) => setUnit(value as Unit)}
+            options={units.map((value) => ({ value, label: t[value] }))} />}
+      </div>
+      <div className="setting-row">
         <label htmlFor="movement-quantity">{t.quantity}</label>
         <input id="movement-quantity" type="number" name="quantity" value={quantity}
-          onChange={(event) => setQuantity(event.target.value)} min={1} max={1000000} step={1} required />
+          onChange={(event) => setQuantity(event.target.value)} min={unit === "pieces" ? 1 : 0.001} max={1000000} step={unit === "pieces" ? 1 : 0.001} required />
       </div>
       {state.error && <p className="form-error worker-form-error" role="alert">{t[state.error]}</p>}
       <div className="account-actions">

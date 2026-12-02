@@ -27,7 +27,7 @@ export default async function ApprovalsPage() {
           <article key={request._id} className="finance-card approval-card">
             <div>
               <h2>{request.title}</h2>
-              <p className="field-help">{request.scope === "finance" ? t.finance : t.warehouse} · {request.operation === "edit" ? t.edit : t.approvalDelete} · {request.actorName}</p>
+              <p className="field-help">{request.scope === "finance" ? t.finance : request.scope === "supply" ? t.supply : t.warehouse} · {request.operation === "edit" ? t.edit : t.approvalDelete} · {request.actorName}</p>
               <p className="field-help">{date.format(request.requestedAt)}</p>
             </div>
             {request.status === "pending" ? (
