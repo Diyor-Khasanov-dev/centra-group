@@ -11,12 +11,12 @@ const languages = [
   { value: "uz", label: "O‘zbekcha", lang: "uz", icon: <LanguageFlag locale="uz" /> },
 ] as const;
 
-export function LanguageSwitch({ locale }: { locale: Locale }) {
+export function LanguageSwitch({ locale, short = false }: { locale: Locale; short?: boolean }) {
   const [pending, startTransition] = useTransition();
 
   return (
-    <Dropdown label={messages[locale].language} value={locale} options={languages}
-      compact disabled={pending}
+    <Dropdown label={short ? `${messages[locale].language} · ${languages.find(({ value }) => value === locale)?.label}` : messages[locale].language} value={locale} options={languages}
+      compact disabled={pending} triggerText={short ? locale.toUpperCase() : undefined}
       onChange={(value) => startTransition(async () => {
         const form = new FormData();
         form.set("locale", value);

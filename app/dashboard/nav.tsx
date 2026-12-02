@@ -51,6 +51,8 @@ export function DashboardShell({ children, locale, role, fullName, languageSwitc
   });
   const sideSlots = links.length === 2 ? [2] : links.length === 3 ? [2, 4] : [1, 2, 4, 5];
   const secondary = links.filter(({ href }) => href !== primary);
+  const SectionIcon = pathname === notificationsPath ? Bell
+    : pathname.startsWith("/dashboard/settings") ? UserRound : currentDestination?.icon ?? LayoutDashboard;
   const [collapsed, setCollapsed] = useState(false);
   const [error, action, signingOut] = useActionState<"signOutError" | "", FormData>(signOut, "");
 
@@ -59,24 +61,28 @@ export function DashboardShell({ children, locale, role, fullName, languageSwitc
       <a href="#dashboard-content" className="skip-link">{t.skip}</a>
       <header className="dashboard-topbar">
         <div className="topbar-start">
-          <span className="topbar-section">{currentSection}</span>
+          <Link href={primary} className="topbar-home" aria-label={t.home}>
+            <Image src="/brand/dargoh-mark.svg" alt="" width={36} height={36} />
+          </Link>
+          <span className="topbar-section-icon"><SectionIcon size={19} aria-hidden="true" /></span>
+          <span className="topbar-section" title={currentSection}>{currentSection}</span>
         </div>
         <div className="topbar-actions">
           {languageSwitch}
-          {role === "director" && <Link href={notificationsPath} className="topbar-profile topbar-notifications"
-            aria-label={t.notifications} title={t.notifications} aria-current={pathname === notificationsPath ? "page" : undefined}>
+          {role === "director" && <Link href={notificationsPath} className="topbar-control topbar-notifications"
+            aria-label={t.notifications} aria-describedby="director-activity-count" title={t.notifications} aria-current={pathname === notificationsPath ? "page" : undefined}>
             <Bell size={19} aria-hidden="true" />
-            <ApprovalBadge label={t.activityUnread} endpoint="/api/activity-count" />
+            <ApprovalBadge id="director-activity-count" label={t.activityUnread} endpoint="/api/activity-count" />
           </Link>}
           {role === "director" ? <Link href="/dashboard/settings" className="topbar-profile" aria-label={t.settings} title={t.settings}
             aria-current={pathname === "/dashboard/settings" ? "page" : undefined}>
             <UserRound size={19} aria-hidden="true" />
           </Link> : <WorkerProfile name={fullName ?? t[role]} label={t.profile} />}
-          <button type="submit" form="dashboard-sign-out" className="topbar-profile mobile-sign-out" disabled={signingOut}
+          <button type="submit" form="dashboard-sign-out" className="topbar-control mobile-sign-out" disabled={signingOut}
             title={t.signOut} aria-label={t.signOut}><LogOut size={18} aria-hidden="true" /></button>
         </div>
       </header>
-      <aside className="dashboard-sidebar" aria-label={t.sidebar}>
+      <aside className="dashboard-sidebar" data-link-count={links.length} aria-label={t.sidebar}>
         <div className="sidebar-header">
           <Link href={role === "director" ? financePath : "/dashboard"} aria-label={t.home} className="brand sidebar-brand">
             <Image src="/brand/dargoh-wordmark.svg" className="sidebar-wordmark" alt="" width={145} height={42} />
@@ -94,10 +100,13 @@ export function DashboardShell({ children, locale, role, fullName, languageSwitc
             {links.map(({ href, label, icon: Icon }) => (
               <Link key={href} href={href} aria-label={t[label]} title={t[label]} data-primary={href === primary}
                 style={{ "--mobile-slot": href === primary ? 3 : sideSlots[secondary.findIndex((link) => link.href === href)] } as CSSProperties}
-                aria-current={currentDestination?.href === href ? "page" : undefined}>
-                <Icon aria-hidden="true" />
+                aria-current={currentDestination?.href === href ? "page" : undefined}
+                aria-describedby={label === "approvals" ? "director-approval-count" : undefined}>
+                <span className="nav-icon">
+                  <Icon aria-hidden="true" />
+                  {label === "approvals" && <ApprovalBadge id="director-approval-count" label={t.approvalPending} />}
+                </span>
                 <span className="sidebar-label">{t[label]}</span>
-                {label === "approvals" && <ApprovalBadge label={t.approvalPending} />}
               </Link>
             ))}
           </nav>

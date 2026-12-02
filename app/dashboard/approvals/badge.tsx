@@ -3,7 +3,7 @@
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 
-export function ApprovalBadge({ label, endpoint = "/api/approval-count" }: { label: string; endpoint?: string }) {
+export function ApprovalBadge({ id, label, endpoint = "/api/approval-count" }: { id: string; label: string; endpoint?: string }) {
   const [count, setCount] = useState(0);
   const path = usePathname();
   useEffect(() => {
@@ -22,5 +22,7 @@ export function ApprovalBadge({ label, endpoint = "/api/approval-count" }: { lab
     return () => { controller.abort(); window.clearInterval(timer); };
   }, [endpoint, path]);
 
-  return count > 0 ? <span className="approval-badge" aria-label={`${label}: ${count}`}>{count > 99 ? "99+" : count}</span> : null;
+  return count > 0 ? <span className="approval-badge" id={id}>
+    <span className="sr-only">{label} </span>{count > 99 ? "99+" : count}
+  </span> : null;
 }
