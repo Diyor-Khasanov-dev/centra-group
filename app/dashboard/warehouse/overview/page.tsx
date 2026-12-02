@@ -1,6 +1,8 @@
+import { notFound } from "next/navigation";
 import { getLocale } from "@/lib/locale";
 import { messages } from "@/lib/messages";
 import { requireWarehouseAccess } from "@/lib/warehouse-data";
+import { canViewWarehouseOverview } from "@/lib/warehouse";
 import { WarehouseOverview } from "../overview";
 
 export async function generateMetadata() {
@@ -8,6 +10,7 @@ export async function generateMetadata() {
 }
 
 export default async function WarehouseOverviewPage() {
-  await requireWarehouseAccess();
+  const session = await requireWarehouseAccess();
+  if (!canViewWarehouseOverview(session.role)) notFound();
   return <WarehouseOverview locale={await getLocale()} />;
 }

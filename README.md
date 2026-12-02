@@ -23,7 +23,7 @@ Worker access starts on the employment start date and includes the optional end 
 
 ## Finance
 
-Directors can view the ledger at `/dashboard/finance`. Accountants can manage entries and exchange rates. Record income and expenses in UZS or USD and choose cash or transfer. The reporting currency and the manually entered UZS-per-USD rate determine the all-time totals and converted balances. An updated rate changes reporting totals. Each entry keeps its original currency and amount. Existing entries without a currency are treated as UZS.
+Directors can view the ledger at `/dashboard/finance`. Accountants can manage entries and exchange rates. Record income and expenses in UZS or USD and choose cash or transfer. The reporting currency and the manually entered UZS-per-USD rate determine the totals and converted balances. Choose all time, today, the current Monday–Sunday week, or the current calendar month in Tashkent time. The summary selector is independent of transaction filters. An updated rate changes reporting totals. Each entry keeps its original currency and amount. Existing entries without a currency are treated as UZS.
 
 Date filters apply to the transaction list. Both dates define an inclusive range. A start date alone shows that day only. An end date alone shows operations through that date.
 
@@ -33,6 +33,6 @@ The application needs read and write access to `finance_entries`, `finance_setti
 
 ## Warehouse
 
-Directors and accountants can view warehouse analytics, stock quantities, and movement history. Only warehousemen can manage products and record receipts and issues. Products have a configurable low-stock threshold. Movements use whole units. Changes that would make stock negative at any point are rejected, and product cards can be deleted once their movement history is empty.
+Directors can view warehouse analytics, stock quantities, and movement history. Accountants can view stock quantities and movement history. Only warehousemen can manage products and record receipts and issues. Products have a configurable low-stock threshold. Movements use whole units. Changes that would make stock negative at any point are rejected, and product cards can be deleted once their movement history is empty.
 
 The dashboard shows total products, low stock, and out-of-stock products, with drill-downs for each. The movement chart shows the last seven days in Tashkent time. Older price and category fields can remain in MongoDB for existing records and are excluded from warehouse views. The app needs read and write access to `warehouse_products` and permission to create its unique product-name index. Each product supports up to 10,000 movements.

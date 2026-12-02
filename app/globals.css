@@ -825,3 +825,26 @@ button:disabled { cursor: wait; opacity: .75; }
   box-shadow: 0 .5rem 1.5rem rgb(37 42 52 / 15%);
 }
 .finance-read-rate { padding: .4rem .6rem; color: var(--muted); font-size: .875rem; }
+
+.finance-periods {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: .2rem;
+  margin: .35rem 0 .7rem;
+  padding: .2rem;
+  border: 1px solid var(--line);
+  border-radius: .55rem;
+  background: var(--surface-muted);
+}
+.finance-periods a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.2rem;
+  padding-inline: .7rem;
+  border-radius: .35rem;
+  color: var(--muted);
+  font-size: .85rem;
+  font-weight: 700;
+}
+.finance-periods a:hover { color: var(--ink); background: var(--surface); }
+.finance-periods a[aria-current] { background: var(--gold-soft); color: var(--gold-ink); }

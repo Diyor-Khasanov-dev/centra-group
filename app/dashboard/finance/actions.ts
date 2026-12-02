@@ -18,7 +18,7 @@ function text(form: FormData, name: string) {
 function returnUrl(form: FormData) {
   return financeUrl(parseFinanceQuery({
     page: form.get("page"), sort: form.get("sort"), kind: form.get("filterKind"), method: form.get("filterMethod"),
-    display: form.get("display"), start: form.get("start"), end: form.get("end"),
+    display: form.get("display"), period: form.get("period"), start: form.get("start"), end: form.get("end"),
   }));
 }
 

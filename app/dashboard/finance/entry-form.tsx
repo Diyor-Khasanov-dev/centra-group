@@ -25,6 +25,7 @@ function QueryFields({ query }: { query: FinanceQuery }) {
       <input type="hidden" name="sort" value={query.sort} />
       <input type="hidden" name="filterKind" value={query.kind ?? ""} />
       <input type="hidden" name="filterMethod" value={query.method ?? ""} />
+      <input type="hidden" name="period" value={query.period} />
       <input type="hidden" name="display" value={query.display} />
       <input type="hidden" name="start" value={query.start ?? ""} />
       <input type="hidden" name="end" value={query.end ?? ""} />
