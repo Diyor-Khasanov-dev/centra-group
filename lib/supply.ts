@@ -1,6 +1,11 @@
 import type { Role } from "./workers";
 import type { Unit } from "./quantity";
 
+export const invoiceMaxBytes = 4 * 1024 * 1024;
+export const invoiceTypes = ["image/jpeg", "image/png", "image/webp"] as const;
+export type InvoiceType = typeof invoiceTypes[number];
+export type SupplyInvoice = { key: string; type: InvoiceType; digest: string };
+
 export const supplyPath = "/dashboard/supply";
 
 export function canViewSupply(role: Role) {
@@ -29,6 +34,7 @@ export type SupplyExpense = {
   revision: number;
   createdAt: Date;
   updatedAt: Date;
+  invoice?: SupplyInvoice;
   verifiedAt?: Date;
   deletedAt?: Date;
 };

@@ -3,12 +3,13 @@
 import { MongoServerError } from "mongodb";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { approvedMutation } from "@/lib/approval-data";
+import { approvalStatus, approvedMutation } from "@/lib/approval-data";
 import { parseAmount } from "@/lib/finance";
 import type { MessageKey } from "@/lib/messages";
 import { parseQuantity, units } from "@/lib/quantity";
 import { getRecipient, nextSupplyNumber, requireSupplier, requireSupplyAccess, supplyExpenses } from "@/lib/supply-data";
-import { supplyPath, supplyUrl } from "@/lib/supply";
+import { supplyPath, supplyUrl, type SupplyInvoice } from "@/lib/supply";
+import { deleteInvoice, prepareInvoice, uploadInvoice } from "@/lib/supply-invoices";
 import { isWarehouseId } from "@/lib/warehouse";
 import { isEmploymentDate } from "@/lib/workers";
 
@@ -46,6 +47,13 @@ export async function saveSupply(_previous: State, form: FormData): Promise<Stat
   if (!isWarehouseId(_id) || (editing && revision === null) || !isWarehouseId(recipientId) || !isEmploymentDate(date) ||
     !product || product.length > 120 || !from || from.length > 120 || !unit || quantity === null || price === null) return { error: "checkFields" };
 
+  const file = form.get("invoice");
+  const hasInvoice = file instanceof File && file.size > 0;
+  if (!editing && !hasInvoice) return { error: "invoiceRequired" };
+  const prepared = hasInvoice ? await prepareInvoice(file) : null;
+  if (hasInvoice && !prepared) return { error: "invalidInvoice" };
+
+  let uploaded: SupplyInvoice | undefined;
   try {
     const recipient = await getRecipient(recipientId);
     if (!recipient?.fullName) return { error: "warehouseRecipientUnavailable" };
@@ -53,24 +61,54 @@ export async function saveSupply(_previous: State, form: FormData): Promise<Stat
     const records = supplyExpenses();
     const now = new Date();
     const fields = { date, product, from, recipientId, recipientName: recipient.fullName, unit, quantity, price: price.toString() };
-    if (revision !== null) {
-      const error = await approvedMutation(actor._id, { scope: "supply", id: _id, revision, operation: "edit" }, async (session) => {
-        const result = await records.updateOne({ _id, revision, supplierId: actor._id, ...active }, {
-          $set: { ...fields, updatedAt: now }, $unset: { verifiedAt: "" }, $inc: { revision: 1 },
-        }, { session });
-        if (!result.matchedCount) return "approvalStale";
-      });
-      if (error) return { error };
-    } else if (!await records.findOne({ _id, supplierId: actor._id, revision: 0, ...fields, ...active }, { projection: { _id: 1 } })) {
-      await records.insertOne({
-        ...fields, _id, number: await nextSupplyNumber(), supplierId: actor._id,
-        revision: 0, createdAt: now, updatedAt: now,
-      }).catch(async (error: unknown) => {
-        if (!(error instanceof MongoServerError) || error.code !== 11000 ||
-            !await records.findOne({ _id, supplierId: actor._id, revision: 0, ...fields, ...active }, { projection: { _id: 1 } })) throw error;
-      });
+    const identity = { _id, supplierId: actor._id, ...active };
+    const editTarget = revision !== null ? { scope: "supply" as const, id: _id, revision, operation: "edit" as const } : null;
+    const prior = await records.findOne({ _id }, { projection: { _id: 1, invoice: 1, supplierId: 1, revision: 1 } });
+    if (editTarget && (prior?.supplierId !== actor._id || prior.revision !== editTarget.revision)) {
+      return { error: "approvalStale" };
+    }
+    if (editTarget && await approvalStatus(actor._id, editTarget) !== "approved") return { error: "approvalRequired" };
+
+    const retryFilter = { ...identity, ...fields, revision: 0, "invoice.digest": prepared?.digest };
+    if (!editTarget && prior) {
+      if (!await records.findOne(retryFilter, { projection: { _id: 1 } })) return { error: "approvalStale" };
+    } else {
+      if (prepared && prepared.digest !== prior?.invoice?.digest) {
+        try {
+          uploaded = await uploadInvoice(prepared);
+        } catch (error) {
+          console.error("Supply invoice upload failed", error instanceof Error ? error.name : "Unknown error");
+          return { error: "invoiceUploadFailed" };
+        }
+      }
+      if (editTarget) {
+        const error = await approvedMutation(actor._id, editTarget, async (session) => {
+          const result = await records.updateOne({ ...identity, revision: editTarget.revision }, {
+            $set: { ...fields, ...(uploaded ? { invoice: uploaded } : {}), updatedAt: now },
+            $unset: { verifiedAt: "" }, $inc: { revision: 1 },
+          }, { session });
+          if (!result.matchedCount) return "approvalStale";
+        });
+        if (error) {
+          if (uploaded) await deleteInvoice(uploaded.key);
+          return { error };
+        }
+        if (uploaded && prior?.invoice) await deleteInvoice(prior.invoice.key);
+      } else {
+        try {
+          await records.insertOne({
+            ...fields, invoice: uploaded, _id, number: await nextSupplyNumber(), supplierId: actor._id,
+            revision: 0, createdAt: now, updatedAt: now,
+          });
+        } catch (error) {
+          if (!(error instanceof MongoServerError) || error.code !== 11000) throw error;
+          if (uploaded) await deleteInvoice(uploaded.key);
+          if (!await records.findOne(retryFilter, { projection: { _id: 1 } })) return { error: "approvalStale" };
+        }
+      }
     }
   } catch (error) {
+    // A database error can have an unknown commit result. Keep the uploaded file in that case.
     console.error("Supply expense save failed", error instanceof Error ? error.name : "Unknown error");
     return { error: "saveError" };
   }

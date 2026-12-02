@@ -1,15 +1,15 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState, useState } from "react";
+import { startTransition, useActionState, useState, type FormEvent } from "react";
 import { Dropdown } from "@/app/ui/dropdown";
 import { amountField, parseAmount } from "@/lib/finance";
 import { messages, type Locale } from "@/lib/messages";
 import { parseQuantity, quantityField, units, unitScale, type Unit } from "@/lib/quantity";
-import { supplyMoney, supplyTotal, supplyUrl, type SupplyExpense } from "@/lib/supply";
+import { invoiceMaxBytes, invoiceTypes, supplyMoney, supplyTotal, supplyUrl, type SupplyExpense } from "@/lib/supply";
 import { deleteSupply, saveSupply, verifySupply } from "./actions";
 
-type Entry = Omit<SupplyExpense, "createdAt" | "updatedAt" | "deletedAt" | "verifiedAt" | "supplierId">;
+type Entry = Omit<SupplyExpense, "createdAt" | "updatedAt" | "deletedAt" | "verifiedAt" | "supplierId" | "invoice"> & { hasInvoice?: boolean };
 
 function Fields({ id, revision, page }: { id: string; revision?: number; page: number }) {
   return <>
@@ -38,8 +38,17 @@ export function SupplyForm({ id, entry, page, locale, today, recipients }: {
   const total = parsedQuantity === null || parsedPrice === null ? "—"
     : supplyMoney(supplyTotal(parsedQuantity, unitScale(unit), parsedPrice.toString()), locale === "ru" ? "ru-RU" : "uz-Latn-UZ");
 
+  const [fileError, setFileError] = useState(false);
+
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (pending || fileError) return;
+    const form = new FormData(event.currentTarget);
+    startTransition(() => action(form));
+  }
+
   return (
-    <form action={action} className="account-panel worker-form" aria-busy={pending}>
+    <form action={action} onSubmit={submit} className="account-panel worker-form" aria-busy={pending}>
       <Fields id={entryId} revision={entry?.revision} page={page} />
       <div className="setting-row"><label htmlFor="supply-date">{t.date}</label>
         <input id="supply-date" name="date" type="date" required value={date} onChange={(event) => setDate(event.target.value)} />
@@ -67,10 +76,26 @@ export function SupplyForm({ id, entry, page, locale, today, recipients }: {
         {recipients.length ? <Dropdown id="supply-recipient" name="recipient" value={recipient} onChange={setRecipient}
           placeholder={t.supplyRecipient} options={recipients} required /> : <p className="field-help">{t.noWarehouseRecipients}</p>}
       </div>
+      <div className="setting-row">
+        <label htmlFor="supply-invoice">{entry?.hasInvoice ? t.replaceInvoice : t.supplyInvoice}</label>
+        <div className="field">
+          <input id="supply-invoice" className="invoice-input" name="invoice" type="file" accept={invoiceTypes.join(",")}
+            required={!entry} aria-describedby="supply-invoice-hint"
+            onChange={(event) => {
+              const file = event.currentTarget.files?.[0];
+              const invalid = Boolean(file && (file.size > invoiceMaxBytes || !file.size ||
+                (file.type && !invoiceTypes.some((type) => type === file.type))));
+              setFileError(invalid);
+              if (invalid) event.currentTarget.value = "";
+            }} />
+          <p className="field-help" id="supply-invoice-hint">{t.invoiceFormat}</p>
+          {fileError && <p className="form-error" role="alert">{t.invalidInvoice}</p>}
+        </div>
+      </div>
       {state.error && <p className="form-error worker-form-error" role="alert">{t[state.error]}</p>}
       <div className="account-actions">
         <Link href={supplyUrl(page)} replace scroll={false} className="button-link button-secondary">{t.cancel}</Link>
-        <button type="submit" className="button-primary" disabled={pending || !recipient}>{pending ? t.saving : t.save}</button>
+        <button type="submit" className="button-primary" disabled={pending || fileError || !recipient}>{pending ? t.saving : t.save}</button>
       </div>
     </form>
   );

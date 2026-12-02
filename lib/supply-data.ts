@@ -4,10 +4,18 @@ import { notFound, redirect } from "next/navigation";
 import { authCollections, getDatabase } from "./database";
 import { getSession } from "./session";
 import { canViewSupply, type SupplyExpense } from "./supply";
-import { employmentToday } from "./workers";
+import { employmentToday, type Role } from "./workers";
 
 export function supplyExpenses() {
   return getDatabase().collection<SupplyExpense>("supply_expenses");
+}
+
+export function visibleSupply(actor: { _id: string; role: Role }) {
+  return {
+    deletedAt: { $exists: false },
+    ...(actor.role === "supplier" ? { supplierId: actor._id } : {}),
+    ...(actor.role === "warehouseman" ? { recipientId: actor._id } : {}),
+  };
 }
 
 export async function requireSupplyAccess() {
