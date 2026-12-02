@@ -3,13 +3,12 @@
 import Link from "next/link";
 import { useActionState, useState } from "react";
 import { Dropdown } from "@/app/ui/dropdown";
-import { amountField, parseAmount } from "@/lib/finance";
 import { messages, type Locale } from "@/lib/messages";
-import { movementKinds, productUrl, warehouseMoney, type Movement, type Product } from "@/lib/warehouse";
+import { movementKinds, productUrl, type Movement, type Product } from "@/lib/warehouse";
 import { changeMovement, deleteProduct, saveProduct } from "./actions";
 
-type Details = Pick<Product, "_id" | "name" | "category" | "threshold" | "revision">;
-type EditableMovement = Pick<Movement, "id" | "kind" | "quantity" | "unitPrice">;
+type Details = Pick<Product, "_id" | "name" | "threshold" | "revision">;
+type EditableMovement = Pick<Movement, "id" | "kind" | "quantity">;
 
 function TargetFields({ id, revision, page }: { id: string; revision?: number; page?: number }) {
   return <>
@@ -26,7 +25,6 @@ export function ProductForm({ id, locale, closeUrl, product }: {
   const [state, action, pending] = useActionState(saveProduct, {});
   const [productId] = useState(id);
   const [name, setName] = useState(product?.name ?? "");
-  const [category, setCategory] = useState(product?.category ?? "");
   const [threshold, setThreshold] = useState(String(product?.threshold ?? 5));
 
   return (
@@ -35,10 +33,6 @@ export function ProductForm({ id, locale, closeUrl, product }: {
       <div className="setting-row">
         <label htmlFor="stock-product-name">{t.productName}</label>
         <input id="stock-product-name" name="name" value={name} onChange={(event) => setName(event.target.value)} required maxLength={120} />
-      </div>
-      <div className="setting-row">
-        <label htmlFor="stock-category">{t.category}</label>
-        <input id="stock-category" name="category" value={category} onChange={(event) => setCategory(event.target.value)} required maxLength={64} />
       </div>
       <div className="setting-row">
         <label htmlFor="stock-threshold">{t.lowThreshold}</label>
@@ -62,9 +56,6 @@ export function MovementForm({ locale, id, product, movement, page }: {
   const [movementId] = useState(id);
   const [kind, setKind] = useState<string>(movement?.kind ?? "receipt");
   const [quantity, setQuantity] = useState(movement ? String(movement.quantity) : "");
-  const [price, setPrice] = useState(movement ? amountField(movement.unitPrice) : "");
-  const unit = parseAmount(price);
-  const total = unit && /^\d{1,7}$/.test(quantity) ? unit * BigInt(quantity) : null;
 
   return (
     <form action={action} className="account-panel worker-form" aria-busy={pending}>
@@ -84,14 +75,6 @@ export function MovementForm({ locale, id, product, movement, page }: {
         <label htmlFor="movement-quantity">{t.quantity}</label>
         <input id="movement-quantity" type="number" name="quantity" value={quantity}
           onChange={(event) => setQuantity(event.target.value)} min={1} max={1000000} step={1} required />
-      </div>
-      <div className="setting-row">
-        <label htmlFor="movement-price">{t.unitPrice} (UZS)</label>
-        <input id="movement-price" name="unitPrice" inputMode="decimal" value={price}
-          onChange={(event) => setPrice(event.target.value)} maxLength={15} required />
-      </div>
-      <div className="setting-row"><span className="worker-label">{t.movementTotal}</span>
-        <output htmlFor="movement-quantity movement-price">{total === null ? "—" : warehouseMoney(total, locale === "ru" ? "ru-RU" : "uz-Latn-UZ")}</output>
       </div>
       {state.error && <p className="form-error worker-form-error" role="alert">{t[state.error]}</p>}
       <div className="account-actions">

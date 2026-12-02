@@ -6,7 +6,8 @@ import { getSession } from "@/lib/session";
 import { AccountSettings } from "./account-settings";
 
 export async function generateMetadata() {
-  return { title: messages[await getLocale()].settings };
+  const [session, locale] = await Promise.all([getSession(), getLocale()]);
+  return { title: session?.role === "director" ? messages[locale].settings : messages[locale].profile };
 }
 
 export default async function SettingsPage() {
@@ -16,9 +17,11 @@ export default async function SettingsPage() {
   return (
     <section aria-labelledby="settings-heading">
       <header className="dashboard-heading">
-        <h1 id="settings-heading">{messages[locale].settings}</h1>
+        <h1 id="settings-heading">{session.role === "director" ? messages[locale].settings : messages[locale].profile}</h1>
       </header>
-      <AccountSettings username={session.username ?? initialDirectorUsername} locale={locale} />
+      {session.role === "director"
+        ? <AccountSettings username={session.username ?? initialDirectorUsername} locale={locale} />
+        : <div className="account-panel profile-name">{session.fullName ?? messages[locale][session.role]}</div>}
     </section>
   );
 }

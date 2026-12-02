@@ -24,6 +24,7 @@ export async function requireDirector() {
   const session = await getSession();
   if (!session) redirect("/");
   if (session.role !== "director") notFound();
+  return session;
 }
 
 export async function listWorkers(query: WorkerQuery, size: number) {

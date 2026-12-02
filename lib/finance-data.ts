@@ -3,7 +3,7 @@ import "server-only";
 import { Decimal128, type Filter, type Sort } from "mongodb";
 import { notFound, redirect } from "next/navigation";
 import { getDatabase } from "./database";
-import { canManageFinance, rateScale, type Currency, type EntryKind, type FinanceQuery, type FinanceSort, type PaymentMethod } from "./finance";
+import { canViewFinance, rateScale, type Currency, type EntryKind, type FinanceQuery, type FinanceSort, type PaymentMethod } from "./finance";
 import { getSession } from "./session";
 
 type FinanceRecord = {
@@ -42,7 +42,7 @@ export function financeEntries() {
 export async function requireFinance() {
   const session = await getSession();
   if (!session) redirect("/");
-  if (!canManageFinance(session.role)) notFound();
+  if (!canViewFinance(session.role)) notFound();
   return session;
 }
 

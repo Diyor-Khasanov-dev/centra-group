@@ -5,10 +5,11 @@ import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useActionState, useRef, useState } from "react";
+import { WorkerProfile } from "./worker-profile";
 import { signOut } from "./sign-out";
 
 import { messages, type Locale } from "@/lib/messages";
-import { canManageFinance, financePath } from "@/lib/finance";
+import { canViewFinance, financePath } from "@/lib/finance";
 import { canViewWarehouse, warehouseOverviewPath, warehousePath } from "@/lib/warehouse";
 import type { Role } from "@/lib/workers";
 
@@ -19,17 +20,18 @@ const destinations = [
   { href: warehousePath, label: "warehouse", icon: Warehouse },
 ] as const;
 
-export function DashboardShell({ children, locale, role, languageSwitch }: {
+export function DashboardShell({ children, locale, role, fullName, languageSwitch }: {
   children: React.ReactNode;
   locale: Locale;
   role: Role;
+  fullName?: string;
   languageSwitch: React.ReactNode;
 }) {
   const t = messages[locale];
   const pathname = usePathname();
   const currentDestination = destinations.find(({ href }) =>
     pathname === href || (href !== "/dashboard" && pathname.startsWith(href + "/")));
-  const currentSection = pathname.startsWith("/dashboard/settings") ? t.settings : t[currentDestination?.label ?? "dashboard"];
+  const currentSection = pathname.startsWith("/dashboard/settings") ? t[role === "director" ? "settings" : "profile"] : t[currentDestination?.label ?? "dashboard"];
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const mobileToggle = useRef<HTMLButtonElement>(null);
@@ -56,11 +58,11 @@ export function DashboardShell({ children, locale, role, languageSwitch }: {
         </div>
         <div className="topbar-actions">
           {languageSwitch}
-          <Link href="/dashboard/settings" className="topbar-profile" aria-label={t.settings} title={t.settings}
+          {role === "director" ? <Link href="/dashboard/settings" className="topbar-profile" aria-label={t.settings} title={t.settings}
             aria-current={pathname === "/dashboard/settings" ? "page" : undefined}
             onClick={() => setMobileOpen(false)}>
             <UserRound size={19} aria-hidden="true" />
-          </Link>
+          </Link> : <WorkerProfile name={fullName ?? t[role]} label={t.profile} />}
         </div>
       </header>
       <aside className="dashboard-sidebar" aria-label={t.sidebar}>
@@ -81,7 +83,7 @@ export function DashboardShell({ children, locale, role, languageSwitch }: {
           <nav className="dashboard-nav" aria-label={t.dashboard}>
             {destinations.filter(({ label }) => {
               if (label === "workers") return role === "director";
-              if (label === "finance") return canManageFinance(role);
+              if (label === "finance") return canViewFinance(role);
               if (label === "warehouse") return canViewWarehouse(role);
               return true;
             }).map(({ href, label, icon: Icon }) => (

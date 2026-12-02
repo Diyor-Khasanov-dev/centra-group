@@ -3,7 +3,7 @@ import "server-only";
 import { notFound, redirect } from "next/navigation";
 import { getDatabase } from "./database";
 import { getSession } from "./session";
-import { canViewWarehouse, type MovementKind, type Product, type ProductSummary } from "./warehouse";
+import { canViewWarehouse, type Movement, type MovementKind, type Product, type ProductSummary } from "./warehouse";
 
 export async function requireWarehouseAccess() {
   const session = await getSession();
@@ -33,8 +33,22 @@ export function ensureProductIndex() {
 
 export function getProducts() {
   return warehouseProducts().find<ProductSummary>({}, {
-    projection: { name: 1, category: 1, threshold: 1, quantity: 1, value: 1 },
+    projection: { name: 1, threshold: 1, quantity: 1 },
   }).toArray();
+}
+
+type ProductDetails = ProductSummary & {
+  revision: number;
+  movements: Array<Pick<Movement, "id" | "kind" | "quantity" | "createdAt">>;
+};
+
+export function getProduct(id: string) {
+  return warehouseProducts().findOne<ProductDetails>({ _id: id }, {
+    projection: {
+      name: 1, revision: 1, threshold: 1, quantity: 1,
+      "movements.id": 1, "movements.kind": 1, "movements.quantity": 1, "movements.createdAt": 1,
+    },
+  });
 }
 
 export function getMovementCounts(start: string, end: string) {

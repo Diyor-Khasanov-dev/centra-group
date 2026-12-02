@@ -1,6 +1,6 @@
 # Dargoh Residence
 
-A private staff portal available in Russian and Uzbek. The director manages worker accounts under **Workers**. Workers can sign in and change their own credentials under the profile avatar. Sign in at `/` to open `/dashboard`. The initial username is `director`. Open **Settings** in the dashboard sidebar to change the username, password, or both. Changes require the current password and sign out other sessions. Use **Sign out** at the bottom of the sidebar to end the current session.
+A private staff portal available in Russian and Uzbek. The director manages worker accounts under **Workers** and can change their own credentials under **Settings**. Workers see their full name in the profile avatar and contact the director for credential changes. Sign in at `/` to open `/dashboard`. The initial username is `director`. Changing the director’s credentials requires the current password and signs out other sessions.
 
 ## Local setup
 
@@ -23,7 +23,7 @@ Worker access starts on the employment start date and includes the optional end 
 
 ## Finance
 
-Directors and accountants share the ledger at `/dashboard/finance`. Record income and expenses in UZS or USD and choose cash or transfer. The reporting currency and the manually entered UZS-per-USD rate determine the all-time totals and converted balances. An updated rate changes reporting totals. Each entry keeps its original currency and amount. Existing entries without a currency are treated as UZS.
+Directors can view the ledger at `/dashboard/finance`. Accountants can manage entries and exchange rates. Record income and expenses in UZS or USD and choose cash or transfer. The reporting currency and the manually entered UZS-per-USD rate determine the all-time totals and converted balances. An updated rate changes reporting totals. Each entry keeps its original currency and amount. Existing entries without a currency are treated as UZS.
 
 Date filters apply to the transaction list. Both dates define an inclusive range. A start date alone shows that day only. An end date alone shows operations through that date.
 
@@ -33,6 +33,6 @@ The application needs read and write access to `finance_entries`, `finance_setti
 
 ## Warehouse
 
-Directors and accountants can view warehouse analytics, stock details, and movement history. Warehousemen can manage products and record receipts and issues from **Warehouse**. Each product has a category and a configurable low-stock threshold. Movements use whole units and an exact UZS unit price. A movement total is quantity × unit price. Inventory value uses moving-average receipt cost and is recalculated after movement edits or deletions. Changes that would make stock negative at any point are rejected. Product cards can be deleted once their movement history is empty.
+Directors and accountants can view warehouse analytics, stock quantities, and movement history. Only warehousemen can manage products and record receipts and issues. Products have a configurable low-stock threshold. Movements use whole units. Changes that would make stock negative at any point are rejected, and product cards can be deleted once their movement history is empty.
 
-The warehouseman’s dashboard shows product count, inventory value, low stock, and out of stock. Each card opens the supporting product list. The movement chart shows the last seven days in Tashkent time, and the category chart shows the current inventory value. The app needs read and write access to `warehouse_products` and permission to create its unique product-name index. Each product supports up to 10,000 movements.
+The dashboard shows total products, low stock, and out-of-stock products, with drill-downs for each. The movement chart shows the last seven days in Tashkent time. Older price and category fields can remain in MongoDB for existing records and are excluded from warehouse views. The app needs read and write access to `warehouse_products` and permission to create its unique product-name index. Each product supports up to 10,000 movements.
