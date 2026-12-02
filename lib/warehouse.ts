@@ -7,7 +7,7 @@ export function canViewWarehouse(role: Role) {
   return role === "director" || role === "accountant" || role === "warehouseman";
 }
 export function canViewWarehouseOverview(role: Role) {
-  return role === "director" || role === "warehouseman";
+  return role === "warehouseman";
 }
 
 export const movementKinds = ["receipt", "issue"] as const;

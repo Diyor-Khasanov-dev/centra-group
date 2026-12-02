@@ -12,7 +12,7 @@ import { signOut } from "./sign-out";
 
 import { messages, type Locale } from "@/lib/messages";
 import { canViewFinance, financePath } from "@/lib/finance";
-import { canViewWarehouse, warehouseOverviewPath, warehousePath } from "@/lib/warehouse";
+import { canViewWarehouse, warehousePath } from "@/lib/warehouse";
 import type { Role } from "@/lib/workers";
 
 const destinations = [
@@ -90,7 +90,7 @@ export function DashboardShell({ children, locale, role, fullName, languageSwitc
               if (label === "warehouse") return canViewWarehouse(role);
               return true;
             }).map(({ href, label, icon: Icon }) => (
-              <Link key={href} href={label === "warehouse" && role === "director" ? warehouseOverviewPath : href} aria-label={t[label]} title={t[label]}
+              <Link key={href} href={href} aria-label={t[label]} title={t[label]}
                 aria-current={currentDestination?.href === href ? "page" : undefined}
                 onClick={() => setMobileOpen(false)}>
                 <Icon aria-hidden="true" />

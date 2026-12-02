@@ -105,8 +105,8 @@ export default async function ProductPage({ params, searchParams }: PageProps<"/
             <>
               <ApprovalGate key={product.revision} status={approval} target={approvalTarget} locale={locale}>
                 {deletingProduct || removing ? <StockDelete locale={locale} product={details} page={page} movement={movement} />
-                  : selection === "product" ? <ProductForm id={id} locale={locale} product={details} closeUrl={closeUrl} />
-                  : <MovementForm locale={locale} id={movement?.id ?? randomUUID()} product={details} movement={movement} page={page} />}
+                  : selection === "product" ? <ProductForm locale={locale} product={details} closeUrl={closeUrl} />
+                  : movement && <MovementForm locale={locale} id={movement.id} product={details} movement={movement} page={page} closeUrl={closeUrl} />}
               </ApprovalGate>
               {current && !removing && approval !== "approved" && (
                 <div className="account-actions">
@@ -114,7 +114,7 @@ export default async function ProductPage({ params, searchParams }: PageProps<"/
                 </div>
               )}
             </>
-          ) : <MovementForm locale={locale} id={randomUUID()} product={details} page={page} />}
+          ) : <MovementForm locale={locale} id={randomUUID()} product={details} closeUrl={closeUrl} />}
         </RouteDialog>
       )}
     </section>

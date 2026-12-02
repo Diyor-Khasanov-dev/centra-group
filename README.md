@@ -33,7 +33,7 @@ The application needs read and write access to `finance_entries`, `finance_setti
 
 ## Warehouse
 
-Directors can view warehouse analytics, stock quantities, and movement history. Accountants can view stock quantities and movement history. Only warehousemen can manage products and record receipts and issues. Products have a configurable low-stock threshold. Movements use whole units. Changes that would make stock negative at any point are rejected, and product cards can be deleted once their movement history is empty.
+Directors and accountants can view the warehouse table, stock quantities, and movement history. Only warehousemen can view the chart dashboard and record receipts or issues. Use **Add operation** and type the product name. The first receipt for a new name creates its stock record. An issue requires an existing product with enough stock. Products have a configurable low-stock threshold. Movements use whole units. Changes that would make stock negative at any point are rejected, and product cards can be deleted once their movement history is empty.
 
 The dashboard shows total products, low stock, and out-of-stock products, with drill-downs for each. The movement chart shows the last seven days in Tashkent time. Older price and category fields can remain in MongoDB for existing records and are excluded from warehouse views. The app needs read and write access to `warehouse_products` and permission to create its unique product-name index. Each product supports up to 10,000 movements.
 

@@ -5,7 +5,7 @@ import { useActionState, useState } from "react";
 import { Dropdown } from "@/app/ui/dropdown";
 import { messages, type Locale } from "@/lib/messages";
 import { movementKinds, productUrl, type Movement, type Product } from "@/lib/warehouse";
-import { changeMovement, deleteProduct, saveProduct } from "./actions";
+import { changeMovement, createMovement, deleteProduct, saveProduct } from "./actions";
 
 type Details = Pick<Product, "_id" | "name" | "threshold" | "revision">;
 type EditableMovement = Pick<Movement, "id" | "kind" | "quantity">;
@@ -18,18 +18,17 @@ function TargetFields({ id, revision, page }: { id: string; revision?: number; p
   </>;
 }
 
-export function ProductForm({ id, locale, closeUrl, product }: {
-  id: string; locale: Locale; closeUrl: string; product?: Details;
+export function ProductForm({ locale, closeUrl, product }: {
+  locale: Locale; closeUrl: string; product: Details;
 }) {
   const t = messages[locale];
   const [state, action, pending] = useActionState(saveProduct, {});
-  const [productId] = useState(id);
-  const [name, setName] = useState(product?.name ?? "");
-  const [threshold, setThreshold] = useState(String(product?.threshold ?? 5));
+  const [name, setName] = useState(product.name);
+  const [threshold, setThreshold] = useState(String(product.threshold));
 
   return (
     <form action={action} className="account-panel worker-form" aria-busy={pending}>
-      <TargetFields id={productId} revision={product?.revision} />
+      <TargetFields id={product._id} revision={product.revision} />
       <div className="setting-row">
         <label htmlFor="stock-product-name">{t.productName}</label>
         <input id="stock-product-name" name="name" value={name} onChange={(event) => setName(event.target.value)} required maxLength={120} />
@@ -48,23 +47,31 @@ export function ProductForm({ id, locale, closeUrl, product }: {
   );
 }
 
-export function MovementForm({ locale, id, product, movement, page }: {
-  locale: Locale; id: string; product: Details; movement?: EditableMovement; page: number;
-}) {
+type MovementFormProps = { locale: Locale; id: string; closeUrl: string } & (
+  | { product: Details; movement: EditableMovement; page: number; suggestedNames?: never }
+  | { product?: Details; movement?: undefined; page?: undefined; suggestedNames?: string[] }
+);
+
+export function MovementForm({ locale, id, closeUrl, product, movement, page, suggestedNames }: MovementFormProps) {
   const t = messages[locale];
-  const [state, action, pending] = useActionState(changeMovement, {});
+  const [state, action, pending] = useActionState(movement ? changeMovement : createMovement, {});
+  const [name, setName] = useState(product?.name ?? "");
   const [movementId] = useState(id);
   const [kind, setKind] = useState<string>(movement?.kind ?? "receipt");
   const [quantity, setQuantity] = useState(movement ? String(movement.quantity) : "");
 
   return (
     <form action={action} className="account-panel worker-form" aria-busy={pending}>
-      <TargetFields id={product._id} revision={product.revision} page={page} />
+      {movement && product && <TargetFields id={product._id} revision={product.revision} page={page} />}
       <input type="hidden" name="movementId" value={movementId} />
-      <input type="hidden" name="operation" value={movement ? "update" : "create"} />
+      {movement && <input type="hidden" name="operation" value="update" />}
       <div className="setting-row">
         <label htmlFor="movement-product">{t.productName}</label>
-        <input id="movement-product" value={product.name} readOnly />
+        <input id="movement-product" name="name" value={name} onChange={(event) => setName(event.target.value)}
+          list={suggestedNames?.length ? "movement-product-names" : undefined} readOnly={Boolean(movement)} required maxLength={120} />
+        {suggestedNames?.length ? (
+          <datalist id="movement-product-names">{suggestedNames.map((value) => <option key={value} value={value} />)}</datalist>
+        ) : null}
       </div>
       <div className="setting-row">
         <label htmlFor="movement-kind">{t.movementKind}</label>
@@ -78,9 +85,9 @@ export function MovementForm({ locale, id, product, movement, page }: {
       </div>
       {state.error && <p className="form-error worker-form-error" role="alert">{t[state.error]}</p>}
       <div className="account-actions">
-        {movement && <Link href={productUrl(product._id, `delete-${movement.id}`, page)} replace scroll={false}
+        {movement && product && <Link href={productUrl(product._id, `delete-${movement.id}`, page)} replace scroll={false}
           className="button-link button-secondary button-danger">{t.deleteMovement}</Link>}
-        <Link href={productUrl(product._id, undefined, page)} replace scroll={false} className="button-link button-secondary">{t.cancel}</Link>
+        <Link href={closeUrl} replace scroll={false} className="button-link button-secondary">{t.cancel}</Link>
         <button type="submit" className="button-primary" disabled={pending}>{pending ? t.saving : t.save}</button>
       </div>
     </form>
