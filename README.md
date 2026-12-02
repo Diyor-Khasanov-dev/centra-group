@@ -5,7 +5,7 @@ A private staff portal available in Russian and Uzbek. The director has read-onl
 ## Local setup
 
 1. Use Node.js 24 and run `npm ci`.
-2. Set `MONGODB_URI` and `MONGODB_DB` in `.env.local`. Generate `JWT_SECRET` with `node -p "require('node:crypto').randomBytes(32).toString('base64url')"`.
+2. Copy `env.txt` to `.env.local` and replace the sample values. Generate `JWT_SECRET` with `node -p "require('node:crypto').randomBytes(32).toString('base64url')"`.
 3. Set `DIRECTOR_PASSWORD` to the initial director password and run `npm run seed:director`. Remove `DIRECTOR_PASSWORD` from `.env.local` afterward.
 4. Run `npm run dev` and open the development URL shown by Next.js.
 
@@ -45,6 +45,8 @@ Approved changes and approval consumption commit in one MongoDB transaction. Dep
 
 ## Supply
 
-Suppliers can record purchase expenses and assign an active warehouseman as the recipient. The assigned warehouseman can verify receipt. Directors and accountants have read-only access. Supplier edits and deletions require director approval, and editing a verified expense requires the recipient to verify it again.
+Suppliers attach a JPG, PNG, or WebP invoice image up to 4 MB when recording a purchase expense and assign an active warehouseman as the recipient. The assigned warehouseman can open the invoice, review the expense details, and verify receipt. Anyone with access to the expense can open and zoom its invoice. Directors and accountants have read-only access. Supplier edits and deletions require director approval, and editing a verified expense requires the recipient to verify it again.
 
 Amounts are recorded in UZS. The expense total is the quantity multiplied by unit price and rounded to the nearest tiyin. Verification updates the supplier expense status. Warehouse stock and Finance entries are tracked separately. The app needs read and write access to `supply_expenses` and `supply_sequences`.
+
+Set `UPLOADTHING_TOKEN` to the server token from your UploadThing application's API Keys page. Enable private files in that application. The server uploads invoices with the private ACL and streams them to authorized viewers through the portal. Keep the token server-side and keep the UploadThing application when rotating tokens so existing attachments remain accessible. The deployment must accept multipart requests of at least 5 MB for this route. Historical expenses created before attachments were added can still be opened and verified.

@@ -9,11 +9,12 @@ import { authCollections } from "@/lib/database";
 import { getLocale } from "@/lib/locale";
 import { messages } from "@/lib/messages";
 import { formatQuantity, unitScale } from "@/lib/quantity";
-import { availableWarehousemen, requireSupplyAccess, supplyExpenses } from "@/lib/supply-data";
+import { availableWarehousemen, requireSupplyAccess, supplyExpenses, visibleSupply } from "@/lib/supply-data";
 import { supplyMoney, supplyTotal, supplyUrl } from "@/lib/supply";
 import { isWarehouseId } from "@/lib/warehouse";
 import { employmentToday } from "@/lib/workers";
 import { SupplyDelete, SupplyForm, SupplyVerify } from "./form";
+import { InvoiceViewer } from "./invoice-viewer";
 
 const pageSize = 25;
 
@@ -29,7 +30,7 @@ export default async function SupplyPage({ searchParams }: PageProps<"/dashboard
   const canVerify = actor.role === "warehouseman";
   const selection = canEdit && typeof params.operation === "string" ? params.operation : undefined;
   const page = typeof params.page === "string" && /^\d{1,5}$/.test(params.page) ? Math.max(1, Number(params.page)) : 1;
-  const filter = { deletedAt: { $exists: false }, ...(canEdit ? { supplierId: actor._id } : canVerify ? { recipientId: actor._id } : {}) };
+  const filter = visibleSupply(actor);
   const records = supplyExpenses();
   const [entries, selected] = await Promise.all([
     records.find(filter).sort({ date: -1, number: -1 }).skip((page - 1) * pageSize).limit(pageSize + 1).toArray(),
@@ -50,7 +51,7 @@ export default async function SupplyPage({ searchParams }: PageProps<"/dashboard
     fullName ? [{ value: _id, label: fullName }] : []);
   const numberLocale = locale === "ru" ? "ru-RU" : "uz-Latn-UZ";
   const dateFormat = new Intl.DateTimeFormat(numberLocale, { dateStyle: "medium", timeZone: "UTC" });
-  const labels = [t.supplyNumber, t.date, t.purchaseProduct, t.quantity, t.unitPrice, t.supplyTotal, t.supplyFrom, t.supplyRecipient, t.status];
+  const labels = [t.supplyNumber, t.date, t.purchaseProduct, t.quantity, t.unitPrice, t.supplyTotal, t.supplyFrom, t.supplyRecipient, t.supplyInvoice, t.status];
 
   return (
     <section aria-labelledby="supply-heading">
@@ -73,6 +74,9 @@ export default async function SupplyPage({ searchParams }: PageProps<"/dashboard
                 supplyMoney(supplyTotal(entry.quantity, unitScale(entry.unit), entry.price), numberLocale),
                 entry.from, entry.recipientName,
               ];
+              const verification = canVerify && !entry.verifiedAt
+                ? <SupplyVerify id={entry._id} revision={entry.revision} page={page} locale={locale} />
+                : undefined;
               return (
                 <tr key={entry._id} role="row">
                   <th scope="row" role="rowheader">{canEdit ? (
@@ -84,9 +88,15 @@ export default async function SupplyPage({ searchParams }: PageProps<"/dashboard
                     <span className="record-mobile-label" aria-hidden="true">{labels[index + 1]}</span>{value}
                   </td>)}
                   <td role="cell">
+                    <span className="record-mobile-label" aria-hidden="true">{t.supplyInvoice}</span>
+                    {entry.invoice ? <InvoiceViewer key={entry.revision} id={entry._id} revision={entry.revision} number={entry.number} locale={locale}
+                      details={values.map((value, index) => ({ label: labels[index + 1], value }))} verification={verification} />
+                      : <span className="field-help">—</span>}
+                  </td>
+                  <td role="cell">
                     <span className="record-mobile-label" aria-hidden="true">{t.status}</span>
                     <span className="worker-status" data-status={status}>{t[status]}</span>
-                    {canVerify && !entry.verifiedAt && <SupplyVerify key={entry.revision} id={entry._id} revision={entry.revision} page={page} locale={locale} />}
+                    {!entry.invoice && verification}
                   </td>
                 </tr>
               );
@@ -108,6 +118,7 @@ export default async function SupplyPage({ searchParams }: PageProps<"/dashboard
                 _id: selected._id, number: selected.number, date: selected.date, product: selected.product,
                 quantity: selected.quantity, unit: selected.unit, price: selected.price, from: selected.from,
                 recipientId: selected.recipientId, recipientName: selected.recipientName, revision: selected.revision,
+                hasInvoice: Boolean(selected.invoice),
               }} locale={locale} today={employmentToday()} page={page} recipients={recipients} />
             </ApprovalGate>
             <ApprovalGate key={`delete-${selected.revision}`} status={deleteApproval} target={deleteTarget} locale={locale}>
