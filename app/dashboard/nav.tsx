@@ -1,11 +1,13 @@
 "use client";
 
-import { LayoutDashboard, LogOut, Menu, PanelLeftClose, UserRound, UsersRound, WalletCards, Warehouse, X } from "lucide-react";
+import { ClipboardCheck, LayoutDashboard, LogOut, Menu, PanelLeftClose, UserRound, UsersRound, WalletCards, Warehouse, X } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useActionState, useRef, useState } from "react";
 import { WorkerProfile } from "./worker-profile";
+import { ApprovalBadge } from "./approvals/badge";
+import { approvalsPath } from "@/lib/approvals";
 import { signOut } from "./sign-out";
 
 import { messages, type Locale } from "@/lib/messages";
@@ -17,6 +19,7 @@ const destinations = [
   { href: "/dashboard", label: "dashboard", icon: LayoutDashboard },
   { href: financePath, label: "finance", icon: WalletCards },
   { href: warehousePath, label: "warehouse", icon: Warehouse },
+  { href: approvalsPath, label: "approvals", icon: ClipboardCheck },
   { href: "/dashboard/workers", label: "workers", icon: UsersRound },
 ] as const;
 
@@ -82,7 +85,7 @@ export function DashboardShell({ children, locale, role, fullName, languageSwitc
         <div id="sidebar-menu" className="sidebar-menu">
           <nav className="dashboard-nav" aria-label={t.dashboard}>
             {destinations.filter(({ label }) => {
-              if (label === "workers") return role === "director";
+              if (label === "workers" || label === "approvals") return role === "director";
               if (label === "finance") return canViewFinance(role);
               if (label === "warehouse") return canViewWarehouse(role);
               return true;
@@ -92,6 +95,7 @@ export function DashboardShell({ children, locale, role, fullName, languageSwitc
                 onClick={() => setMobileOpen(false)}>
                 <Icon aria-hidden="true" />
                 <span className="sidebar-label">{t[label]}</span>
+                {label === "approvals" && <ApprovalBadge label={t.approvalPending} />}
               </Link>
             ))}
           </nav>

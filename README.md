@@ -1,6 +1,6 @@
 # Dargoh Residence
 
-A private staff portal available in Russian and Uzbek. The director manages worker accounts under **Workers** and can change their own credentials under **Settings**. Workers see their full name in the profile avatar and contact the director for credential changes. Sign in at `/` to open `/dashboard`. The initial username is `director`. Changing the director’s credentials requires the current password and signs out other sessions.
+A private staff portal available in Russian and Uzbek. The director has read-only access to records and can approve or reject worker requests under **Approvals**. Worker accounts and director settings are read-only in the portal. Workers see their full name in the profile avatar. Sign in at `/` to open `/dashboard`. The initial username is `director`.
 
 ## Local setup
 
@@ -23,11 +23,11 @@ Worker access starts on the employment start date and includes the optional end 
 
 ## Finance
 
-Directors can view the ledger at `/dashboard/finance`. Accountants can manage entries and exchange rates. Record income and expenses in UZS or USD and choose cash or transfer. The reporting currency and the manually entered UZS-per-USD rate determine the totals and converted balances. Choose all time, today, the current Monday–Sunday week, or the current calendar month in Tashkent time. The summary selector is independent of transaction filters. An updated rate changes reporting totals. Each entry keeps its original currency and amount. Existing entries without a currency are treated as UZS.
+Directors can view the ledger at `/dashboard/finance`. Accountants can manage entries and exchange rates. Record income and expenses in UZS, USD, or USDT and choose cash or transfer. New manual entries require a counterparty. USDT entries store the manually entered UZS-per-USDT rate for the transaction date. USD reporting uses the shared USD rate. The reporting currency and the manually entered UZS-per-USD rate determine the totals and converted balances. Choose all time, today, the current Monday–Sunday week, or the current calendar month in Tashkent time. The summary selector is independent of transaction filters. An updated rate changes reporting totals. Each entry keeps its original currency and amount. Existing entries without a currency are treated as UZS.
 
 Date filters apply to the transaction list. Both dates define an inclusive range. A start date alone shows that day only. An end date alone shows operations through that date.
 
-Accountants can download a template, import `.xlsx` files, and export the filtered ledger across pages. Workbooks use a single sheet with localized Russian or Uzbek headers. Imports also accept the older `name, amount, currency, date, kind, method` headers. Uploads support up to 1,000 rows and 512 KiB. Exports preserve the ledger’s applied filters and ordering across pages. Dates use YYYY-MM-DD. Currency codes are UZS and USD, operation types are income and expense, and payment methods are cash and transfer. Imports add entries. Repeating the same set of rows is detected and skipped. Imported entries are visible to both roles.
+Accountants can download a template, import `.xlsx` files, and export the filtered ledger across pages. Workbooks use a single sheet with localized Russian or Uzbek headers. Imports also accept the older `name, amount, currency, date, kind, method` headers. Uploads support up to 1,000 rows and 512 KiB. Exports preserve the ledger’s applied filters and ordering across pages. Dates use YYYY-MM-DD. Currency codes are UZS, USD, and USDT. New workbook templates include counterparty and USDT rate columns. A USDT row requires its UZS rate. Legacy workbooks remain importable. Operation types are income and expense, and payment methods are cash and transfer. Imports add entries. Repeating the same set of rows is detected and skipped. Imported entries are visible to both roles.
 
 The application needs read and write access to `finance_entries`, `finance_settings`, and `finance_imports`. Excel import requires MongoDB Atlas, a replica set, or a sharded cluster so a workbook can be committed atomically. Amounts are stored in integer minor units. Deleting an entry removes it from the ledger and its totals while retaining deletion metadata.
 
@@ -36,3 +36,9 @@ The application needs read and write access to `finance_entries`, `finance_setti
 Directors can view warehouse analytics, stock quantities, and movement history. Accountants can view stock quantities and movement history. Only warehousemen can manage products and record receipts and issues. Products have a configurable low-stock threshold. Movements use whole units. Changes that would make stock negative at any point are rejected, and product cards can be deleted once their movement history is empty.
 
 The dashboard shows total products, low stock, and out-of-stock products, with drill-downs for each. The movement chart shows the last seven days in Tashkent time. Older price and category fields can remain in MongoDB for existing records and are excluded from warehouse views. The app needs read and write access to `warehouse_products` and permission to create its unique product-name index. Each product supports up to 10,000 movements.
+
+## Operation approvals
+
+Accountants and warehousemen can create records within their roles. Editing or deleting a finance entry, warehouse product, or stock movement requires director approval for the requester, record, revision, and specific action. The director sees pending requests in the sidebar and can approve or reject them. Reopen the record or refresh its approval status to use the approval.
+
+Approved changes and approval consumption commit in one MongoDB transaction. Deploy with Atlas, a replica set, or a sharded cluster, and grant the application read and write access to `operation_approvals`.

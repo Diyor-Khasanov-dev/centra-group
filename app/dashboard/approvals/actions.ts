@@ -1,0 +1,64 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { approvalId, approvals } from "@/lib/approval-data";
+import { approvalsPath, type ApprovalTarget } from "@/lib/approvals";
+import { requireAccountant, financeEntries, financeVisible } from "@/lib/finance-data";
+import { financePath } from "@/lib/finance";
+import type { MessageKey } from "@/lib/messages";
+import { requireWarehouseman, warehouseProducts } from "@/lib/warehouse-data";
+import { isWarehouseId, warehousePath } from "@/lib/warehouse";
+import { requireDirector } from "@/lib/worker-data";
+
+type RequestState = { error?: MessageKey; submitted?: boolean };
+
+export async function requestApproval(target: ApprovalTarget): Promise<RequestState> {
+  if (!target || !["finance", "product", "movement"].includes(target.scope) ||
+    !["edit", "delete"].includes(target.operation) || !isWarehouseId(target.id) ||
+    !Number.isSafeInteger(target.revision) || target.revision < 0) return { error: "checkFields" };
+
+  const account = target.scope === "finance" ? await requireAccountant() : await requireWarehouseman();
+  try {
+    let title: string | undefined;
+    if (target.scope === "finance") {
+      const entry = await financeEntries().findOne({ _id: target.id, revision: target.revision, ...financeVisible }, { projection: { name: 1 } });
+      title = entry?.name;
+    } else {
+      const id = target.scope === "product" ? target.id : target.productId;
+      if (!id || !isWarehouseId(id)) return { error: "checkFields" };
+      const product = await warehouseProducts().findOne({
+        _id: id, revision: target.revision,
+        ...(target.scope === "movement" ? { "movements.id": target.id } : {}),
+        ...(target.scope === "product" && target.operation === "delete" ? { movements: { $size: 0 } } : {}),
+      }, { projection: { name: 1, ...(target.scope === "movement" ? { movements: { $elemMatch: { id: target.id } } } : {}) } });
+      const movement = product?.movements?.[0];
+      title = product ? (movement ? `${product.name} · ${movement.day} · ${movement.quantity}` : product.name) : undefined;
+    }
+    if (!title) return { error: "approvalStale" };
+
+    const sanitized = { scope: target.scope, id: target.id, revision: target.revision, operation: target.operation,
+      ...(target.scope === "movement" ? { productId: target.productId } : {}) };
+    await approvals().updateOne({ _id: approvalId(account._id, sanitized) }, {
+      $setOnInsert: {
+        ...sanitized, actor: account._id, actorName: account.fullName ?? account.username ?? account.role,
+        title, status: "pending", requestedAt: new Date(),
+      },
+    }, { upsert: true });
+  } catch (error) {
+    console.error("Approval request failed", error instanceof Error ? error.name : "Unknown error");
+    return { error: "saveError" };
+  }
+  revalidatePath(approvalsPath);
+  revalidatePath(target.scope === "finance" ? financePath : warehousePath, "layout");
+  return { submitted: true };
+}
+
+export async function decideApproval(form: FormData) {
+  await requireDirector();
+  const id = form.get("id");
+  const decision = form.get("decision");
+  if (typeof id !== "string" || id.length > 500 || (decision !== "approved" && decision !== "rejected")) return;
+
+  await approvals().updateOne({ _id: id, status: "pending" }, { $set: { status: decision, decidedAt: new Date() } });
+  revalidatePath(approvalsPath);
+}

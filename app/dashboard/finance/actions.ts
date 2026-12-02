@@ -1,5 +1,6 @@
 "use server";
 
+import { approvedMutation } from "@/lib/approval-data";
 import { Decimal128, MongoServerError } from "mongodb";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -42,23 +43,30 @@ export async function saveEntry(_previous: State, form: FormData): Promise<State
   const kind = entryKinds.find((item) => item === form.get("kind"));
   const method = paymentMethods.find((item) => item === form.get("method"));
   const currency = currencies.find((item) => item === form.get("currency"));
+  const counterparty = text(form, "counterparty").trim().replace(/\s+/gu, " ");
+  const usdtRate = currency === "USDT" ? parseRate(text(form, "usdtRate")) : null;
+  if (currency === "USDT" && usdtRate === null) return { error: "invalidRate" };
+  if (!counterparty || counterparty.length > 120) return { error: "checkFields" };
   if (!value) return { error: "invalidAmount" };
   if (!name || name.length > 120 || !isEmploymentDate(date) || !kind || !method || !currency) return { error: "checkFields" };
 
   const entries = financeEntries();
   const now = new Date();
   const amount = Decimal128.fromString(value.toString());
-  const changes = { name, amount, currency, date, kind, method, updatedAt: now, updatedBy: session._id };
+  const changes = { name, amount, currency, counterparty, usdtRate, date, kind, method, updatedAt: now, updatedBy: session._id };
   try {
     if (existing) {
-      const result = await entries.updateOne(existing, { $set: changes, $inc: { revision: 1 } });
-      if (!result.matchedCount) return { error: "financeChanged" };
+      const error = await approvedMutation(session._id, { scope: "finance", id, revision: existing.revision, operation: "edit" }, async (dbSession) => {
+        const result = await entries.updateOne(existing, { $set: changes, $inc: { revision: 1 } }, { session: dbSession });
+        if (!result.matchedCount) return "financeChanged";
+      });
+      if (error) return { error };
     } else {
       await entries.insertOne({ _id: id, ...changes, revision: 0, createdAt: now, createdBy: session._id });
     }
   } catch (error) {
     if (!editing && error instanceof MongoServerError && error.code === 11000) {
-      const retry = await entries.findOne({ _id: id, revision: 0, createdBy: session._id, name, amount, currency, date, kind, method, ...financeVisible });
+      const retry = await entries.findOne({ _id: id, revision: 0, createdBy: session._id, name, amount, currency, counterparty, usdtRate, date, kind, method, ...financeVisible });
       if (!retry) return { error: "financeChanged" };
     } else {
       console.error("Finance save failed", error instanceof Error ? error.name : "Unknown error");
@@ -76,11 +84,15 @@ export async function deleteEntry(_previous: State, form: FormData): Promise<Sta
   if (!existing) return { error: "checkFields" };
 
   try {
-    const result = await financeEntries().updateOne(existing, {
-      $set: { deletedAt: new Date(), deletedBy: session._id },
-      $inc: { revision: 1 },
-    });
-    if (!result.matchedCount) return { error: "financeChanged" };
+    const error = await approvedMutation(session._id,
+      { scope: "finance", id: existing._id, revision: existing.revision, operation: "delete" }, async (dbSession) => {
+        const result = await financeEntries().updateOne(existing, {
+          $set: { deletedAt: new Date(), deletedBy: session._id },
+          $inc: { revision: 1 },
+        }, { session: dbSession });
+        if (!result.matchedCount) return "financeChanged";
+      });
+    if (error) return { error };
   } catch (error) {
     console.error("Finance removal failed", error instanceof Error ? error.name : "Unknown error");
     return { error: "saveError" };

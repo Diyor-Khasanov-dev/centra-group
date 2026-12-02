@@ -1,14 +1,13 @@
-import { ChevronRight, Plus, UsersRound } from "lucide-react";
+import { ChevronRight, UsersRound } from "lucide-react";
 import Link from "next/link";
 import { getLocale } from "@/lib/locale";
 import { messages } from "@/lib/messages";
 import { findWorker, listWorkers, requireDirector } from "@/lib/worker-data";
-import { employmentToday, parseWorkerQuery, workerListUrl, workerStatus } from "@/lib/workers";
+import { parseWorkerQuery, workerListUrl, workerStatus } from "@/lib/workers";
 
 import { redirect } from "next/navigation";
 import { WorkerFilters } from "./worker-filters";
 import { RouteDialog } from "@/app/ui/route-dialog";
-import { WorkerAccess, WorkerForm } from "./worker-form";
 
 export async function generateMetadata() {
   return { title: messages[await getLocale()].workers };
@@ -24,13 +23,12 @@ export default async function WorkersPage({ searchParams }: PageProps<"/dashboar
   const { page } = query;
   const filtered = Boolean(query.q || query.role || query.status);
   const selection = typeof params.worker === "string" ? params.worker : null;
-  const adding = selection === "new";
   const [workers, worker] = await Promise.all([
     listWorkers(query, pageSize),
     selection && /^[0-9a-f-]{36}$/.test(selection) ? findWorker(selection) : null,
   ]);
   const closeUrl = workerListUrl(query);
-  if (selection && !adding && !worker) redirect(closeUrl);
+  if (selection && !worker) redirect(closeUrl);
 
   const date = new Intl.DateTimeFormat(locale === "uz" ? "uz-Latn-UZ" : "ru-RU", {
     dateStyle: "medium", timeZone: "UTC",
@@ -40,12 +38,9 @@ export default async function WorkersPage({ searchParams }: PageProps<"/dashboar
     <section aria-labelledby="workers-heading">
       <header className="dashboard-heading workers-heading">
         <div>
-          <h1 id="workers-heading">{t.workers}</h1>
+          <h1 id="workers-heading" tabIndex={-1}>{t.workers}</h1>
           <p className="intro">{t.workersDescription}</p>
         </div>
-        <Link id="worker-trigger-new" className="button-link button-primary" href={workerListUrl(query, "new")} scroll={false}>
-          <Plus size={17} aria-hidden="true" /> {t.addWorker}
-        </Link>
       </header>
       {(workers.length > 0 || filtered) && (
         <WorkerFilters key={workerListUrl({ ...query, page: 1 })} locale={locale} query={query} />
@@ -86,12 +81,16 @@ export default async function WorkersPage({ searchParams }: PageProps<"/dashboar
           {workers.length > pageSize && <Link className="button-link button-secondary" href={workerListUrl({ ...query, page: page + 1 })}>{t.next}</Link>}
         </nav>
       )}
-      {(adding || worker) && (
-        <RouteDialog key={selection} title={worker ? t.editWorker : t.addWorker} closeLabel={t.close}
-          closeUrl={closeUrl} fallbackTriggerId="worker-trigger-new" queryParam="worker" triggerId={`worker-trigger-${selection}`}>
-          <WorkerForm key={`details-${worker?.revision ?? "new"}`} locale={locale} worker={worker ?? undefined}
-            today={employmentToday()} query={query} closeUrl={closeUrl} />
-          {worker && <WorkerAccess key={`access-${worker.revision}`} locale={locale} worker={worker} query={query} />}
+      {worker && (
+        <RouteDialog key={selection} title={worker.fullName} closeLabel={t.close}
+          closeUrl={closeUrl} fallbackTriggerId="workers-heading" queryParam="worker" triggerId={`worker-trigger-${selection}`}>
+          <dl className="account-summary">
+            {[
+              [t.username, worker.username], [t.role, t[worker.role]], [t.status, t[workerStatus(worker)]],
+              [t.startDate, date.format(new Date(worker.startDate))],
+              [t.endDate, worker.endDate ? date.format(new Date(worker.endDate)) : t.ongoing],
+            ].map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
+          </dl>
         </RouteDialog>
       )}
     </section>

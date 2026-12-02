@@ -2,6 +2,8 @@ import { randomUUID } from "node:crypto";
 import { ArrowDownLeft, ArrowUpRight, ChevronRight, Download, Plus, Upload, WalletCards } from "lucide-react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { ApprovalGate } from "../approvals/approval-gate";
+import { approvalStatus } from "@/lib/approval-data";
 import { RouteDialog } from "@/app/ui/route-dialog";
 import { financeTotals, findFinance, getFinanceRate, listFinance, requireFinance } from "@/lib/finance-data";
 import { convertTotals, financePeriodBounds, financePeriods, financeUrl, parseFinanceQuery, paymentMethods, rateField, type Currency } from "@/lib/finance";
@@ -38,6 +40,12 @@ export default async function FinancePage({ searchParams }: PageProps<"/dashboar
     selection && /^[0-9a-f-]{36}$/.test(selection) ? findFinance(selection) : null,
   ]);
   if (selection && selection !== "new" && selection !== "rate" && !importOpen && !entry) redirect(closeUrl);
+  const editTarget = entry ? { scope: "finance" as const, id: entry._id, revision: entry.revision, operation: "edit" as const } : null;
+  const deleteTarget = editTarget && { ...editTarget, operation: "delete" as const };
+  const [editApproval, deleteApproval] = await Promise.all([
+    editTarget ? approvalStatus(account._id, editTarget) : undefined,
+    deleteTarget ? approvalStatus(account._id, deleteTarget) : undefined,
+  ]);
   const exportQuery = financeUrl({ ...query, page: 1, period: "all" }).split("?")[1];
   const exportUrl = `/dashboard/finance/excel${exportQuery ? `?${exportQuery}` : ""}`;
 
@@ -45,6 +53,7 @@ export default async function FinancePage({ searchParams }: PageProps<"/dashboar
   const periodLabel = bounds && dateFormat.formatRange(new Date(bounds.start), new Date(new Date(bounds.end).valueOf() - 86_400_000));
   const formatters = {
     UZS: new Intl.NumberFormat(numberLocale, { style: "currency", currency: "UZS", minimumFractionDigits: 2, maximumFractionDigits: 2 }),
+    USDT: new Intl.NumberFormat(numberLocale, { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
     USD: new Intl.NumberFormat(numberLocale, { style: "currency", currency: "USD", minimumFractionDigits: 2, maximumFractionDigits: 2 }),
   };
   function money(minor: bigint | null, currency: Currency = query.display) {
@@ -54,7 +63,7 @@ export default async function FinancePage({ searchParams }: PageProps<"/dashboar
     const remainder = minor % hundred;
     return formatters[currency].formatToParts(whole === BigInt(0) && minor < BigInt(0) ? -0 : whole)
       .map((part) => part.type === "fraction" ? (remainder < BigInt(0) ? -remainder : remainder).toString().padStart(2, "0") : part.value)
-      .join("");
+      .join("") + (currency === "USDT" ? " USDT" : "");
   }
   const summaries = [
     { key: "income", icon: ArrowDownLeft },
@@ -66,7 +75,7 @@ export default async function FinancePage({ searchParams }: PageProps<"/dashboar
       const parts = totals[method];
       return total + (key === "balance" ? parts.income[currency] - parts.expense[currency] : parts[key][currency]);
     }, BigInt(0));
-    return money(convertTotals(sum("UZS"), sum("USD"), query.display, rate));
+    return money(convertTotals(sum("UZS"), sum("USD"), query.display, rate, sum("USDT")));
   }
 
   return (
@@ -130,11 +139,12 @@ export default async function FinancePage({ searchParams }: PageProps<"/dashboar
         {query.start && query.end && query.start > query.end && <p className="form-error" role="alert">{t.invalidDateRange}</p>}
         {rate === null && (query.sort === "largest" || query.sort === "smallest") &&
           <p className="finance-rate-note field-help">{t.rateSortHint}</p>}
+        <h2 className="finance-section-title">{t.operationHistory}</h2>
         {entries.length ? (
           <div className="records-table-wrap" role="region" aria-label={t.entries} tabIndex={0}>
             <table className="records-table finance-table" role="table">
               <thead role="rowgroup"><tr role="row">
-                {([t.entryName, t.entryKind, t.paymentMethod, t.date, t.amount]).map((label) =>
+                {([t.entryName, t.entryKind, t.counterparty, t.paymentMethod, t.date, t.amount]).map((label) =>
                   <th key={label} scope="col" role="columnheader">{label}</th>)}
               </tr></thead>
               <tbody role="rowgroup">
@@ -146,11 +156,13 @@ export default async function FinancePage({ searchParams }: PageProps<"/dashboar
                       </Link> : item.name}
                     </th>
                     <td role="cell"><span className="record-mobile-label" aria-hidden="true">{t.entryKind}</span>{t[item.kind]}</td>
+                    <td role="cell"><span className="record-mobile-label" aria-hidden="true">{t.counterparty}</span>{item.counterparty ?? "—"}</td>
                     <td role="cell"><span className="record-mobile-label" aria-hidden="true">{t.paymentMethod}</span>{t[item.method]}</td>
                     <td role="cell"><span className="record-mobile-label" aria-hidden="true">{t.date}</span>{dateFormat.format(new Date(item.date))}</td>
                     <td role="cell" className="finance-amount" data-kind={item.kind}>
                       <span className="record-mobile-label" aria-hidden="true">{t.amount}</span>
                       <span>{item.kind === "income" ? "+" : "−"}{money(BigInt(item.amount), item.currency)}</span>
+                      {item.usdtRate && item.currency === "USDT" ? <small className="field-help finance-entry-rate">1 USDT = {rateField(item.usdtRate)} UZS</small> : null}
                     </td>
                   </tr>
                 ))}
@@ -181,9 +193,16 @@ export default async function FinancePage({ searchParams }: PageProps<"/dashboar
       {(selection === "new" || entry) && (
         <RouteDialog key={selection} title={entry ? t.editEntry : t.addEntry} closeLabel={t.close} closeUrl={closeUrl}
           queryParam="entry" triggerId={`finance-trigger-${selection}`} fallbackTriggerId="finance-trigger-new">
-          <EntryForm key={`edit-${entry?.revision ?? "new"}`} locale={locale} id={entry?._id ?? randomUUID()}
-            entry={entry ?? undefined} closeUrl={closeUrl} query={query} today={today} />
-          {entry && <EntryDelete key={`delete-${entry.revision}`} locale={locale} entry={entry} query={query} />}
+          {entry && editTarget && deleteTarget ? (
+            <>
+              <ApprovalGate key={`edit-${entry.revision}`} status={editApproval} target={editTarget} locale={locale}>
+                <EntryForm locale={locale} id={entry._id} entry={entry} closeUrl={closeUrl} query={query} today={today} />
+              </ApprovalGate>
+              <ApprovalGate key={`delete-${entry.revision}`} status={deleteApproval} target={deleteTarget} locale={locale}>
+                <EntryDelete locale={locale} entry={entry} query={query} />
+              </ApprovalGate>
+            </>
+          ) : <EntryForm locale={locale} id={randomUUID()} closeUrl={closeUrl} query={query} today={today} />}
         </RouteDialog>
       )}
     </section>
