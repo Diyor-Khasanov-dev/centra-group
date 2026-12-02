@@ -1,0 +1,26 @@
+"use client";
+
+import { usePathname } from "next/navigation";
+import { useEffect, useState } from "react";
+
+export function ApprovalBadge({ label }: { label: string }) {
+  const [count, setCount] = useState(0);
+  const path = usePathname();
+  useEffect(() => {
+    const controller = new AbortController();
+    async function refresh() {
+      try {
+        const response = await fetch("/api/approval-count", { signal: controller.signal });
+        if (response.ok && !controller.signal.aborted) setCount((await response.json()).count);
+      } catch {
+        // A later poll can recover from a transient network error.
+      }
+    }
+
+    void refresh();
+    const timer = window.setInterval(refresh, 15000);
+    return () => { controller.abort(); window.clearInterval(timer); };
+  }, [path]);
+
+  return count > 0 ? <span className="approval-badge" aria-label={`${label}: ${count}`}>{count}</span> : null;
+}

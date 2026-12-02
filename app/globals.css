@@ -848,3 +848,21 @@ button:disabled { cursor: wait; opacity: .75; }
 }
 .finance-periods a:hover { color: var(--ink); background: var(--surface); }
 .finance-periods a[aria-current] { background: var(--gold-soft); color: var(--gold-ink); }
+
+.approval-list { display: grid; gap: .75rem; }
+.approval-card, .approval-gate { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem; }
+.approval-card h2 { font-weight: 700; }
+.approval-gate { padding: 1rem 1.25rem; border-bottom: 1px solid var(--line-soft); }
+.approval-badge {
+  margin-inline-start: auto;
+  min-width: 1.3rem;
+  padding: 0 .3rem;
+  border-radius: 1rem;
+  background: var(--gold);
+  color: var(--ink-deep);
+  text-align: center;
+  font-size: .7rem;
+}
+.dashboard-shell[data-collapsed="true"] .approval-badge { position: absolute; inset: 0 .05rem auto auto; }
+.dashboard-nav a { position: relative; }
+.finance-entry-rate { display: block; margin-top: .2rem; }

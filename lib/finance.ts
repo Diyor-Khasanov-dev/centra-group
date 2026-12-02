@@ -1,7 +1,9 @@
 import { isEmploymentDate, type Role } from "./workers";
 
-export const currencies = ["UZS", "USD"] as const;
+export const reportingCurrencies = ["UZS", "USD"] as const;
+export const currencies = [...reportingCurrencies, "USDT"] as const;
 export type Currency = typeof currencies[number];
+export type ReportCurrency = typeof reportingCurrencies[number];
 export const rateScale = 10000;
 
 export const entryKinds = ["income", "expense"] as const;
@@ -14,7 +16,7 @@ export type EntryKind = typeof entryKinds[number];
 export type PaymentMethod = typeof paymentMethods[number];
 export type FinanceSort = typeof financeSorts[number];
 
-export type FinanceQuery = { page: number; sort: FinanceSort; kind?: EntryKind; method?: PaymentMethod; display: Currency; period: FinancePeriod; start?: string; end?: string };
+export type FinanceQuery = { page: number; sort: FinanceSort; kind?: EntryKind; method?: PaymentMethod; display: ReportCurrency; period: FinancePeriod; start?: string; end?: string };
 
 export function canViewFinance(role: Role) {
   return role === "director" || role === "accountant";
@@ -91,12 +93,15 @@ export function rateField(scaled: number) {
   return (scaled / rateScale).toFixed(4).replace(/0+$/, "").replace(/\.$/, "");
 }
 
-export function convertTotals(uzs: bigint, usd: bigint, currency: Currency, rate: number | null) {
-  if (rate === null) return currency === "UZS" ? (usd === BigInt(0) ? uzs : null) : (uzs === BigInt(0) ? usd : null);
+export function convertTotals(uzs: bigint, usd: bigint, currency: ReportCurrency, rate: number | null, usdtScaled: bigint) {
   const scale = BigInt(rateScale);
-  const exchange = BigInt(rate);
-  const numerator = uzs * scale + usd * exchange;
-  const denominator = currency === "UZS" ? scale : exchange;
+  const exchange = rate === null ? null : BigInt(rate);
+  const base = uzs * scale + usdtScaled;
+  if (exchange === null && (currency === "UZS" ? usd !== BigInt(0) : base !== BigInt(0))) return null;
+  if (exchange === null && currency === "USD") return usd;
+
+  const numerator = base + usd * (exchange ?? BigInt(0));
+  const denominator = currency === "UZS" ? scale : (exchange ?? scale);
   const absolute = numerator < BigInt(0) ? -numerator : numerator;
   const rounded = (absolute + denominator / BigInt(2)) / denominator;
   return numerator < BigInt(0) ? -rounded : rounded;

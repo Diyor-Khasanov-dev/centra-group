@@ -1,5 +1,6 @@
 "use server";
 
+import { approvedMutation } from "@/lib/approval-data";
 import { MongoServerError } from "mongodb";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -33,7 +34,7 @@ function updateViews() {
 }
 
 export async function saveProduct(_previous: State, form: FormData): Promise<State> {
-  await requireWarehouseman();
+  const account = await requireWarehouseman();
   const id = text(form, "id");
   const name = text(form, "name").trim().replace(/\s+/gu, " ");
   const threshold = fieldInt(text(form, "threshold"), 0, 1_000_000);
@@ -47,8 +48,11 @@ export async function saveProduct(_previous: State, form: FormData): Promise<Sta
     await ensureProductIndex();
     const products = warehouseProducts();
     if (target) {
-      const { matchedCount } = await products.updateOne(target, { $set: changes, $inc: { revision: 1 } });
-      if (!matchedCount) return { error: "warehouseChanged" };
+      const error = await approvedMutation(account._id, { scope: "product", id, revision: target.revision, operation: "edit" }, async (dbSession) => {
+        const { matchedCount } = await products.updateOne(target, { $set: changes, $inc: { revision: 1 } }, { session: dbSession });
+        if (!matchedCount) return "warehouseChanged";
+      });
+      if (error) return { error };
     } else {
       const result = await products.updateOne({ _id: id }, {
         $setOnInsert: { ...changes, revision: 0, quantity: 0, movements: [] },
@@ -66,13 +70,17 @@ export async function saveProduct(_previous: State, form: FormData): Promise<Sta
 }
 
 export async function deleteProduct(_previous: State, form: FormData): Promise<State> {
-  await requireWarehouseman();
+  const account = await requireWarehouseman();
   const target = productTarget(form);
   if (!target) return { error: "checkFields" };
 
   try {
-    const result = await warehouseProducts().deleteOne({ ...target, movements: { $size: 0 } });
-    if (!result.deletedCount) return { error: "warehouseChanged" };
+    const error = await approvedMutation(account._id,
+      { scope: "product", id: target._id, revision: target.revision, operation: "delete" }, async (dbSession) => {
+        const result = await warehouseProducts().deleteOne({ ...target, movements: { $size: 0 } }, { session: dbSession });
+        if (!result.deletedCount) return "warehouseChanged";
+      });
+    if (error) return { error };
   } catch (error) {
     console.error("Product deletion failed", error instanceof Error ? error.name : "Unknown error");
     return { error: "saveError" };
@@ -119,8 +127,20 @@ export async function changeMovement(_previous: State, form: FormData): Promise<
       }
       const onHand = inventoryQuantity(entries);
       if (onHand === null) return { error: "negativeStock" };
-      const result = await products.updateOne(target, { $set: { movements: entries, quantity: onHand }, $inc: { revision: 1 } });
-      if (!result.matchedCount) return { error: "warehouseChanged" };
+      const update = { $set: { movements: entries, quantity: onHand }, $inc: { revision: 1 } };
+      if (operation === "create") {
+        const result = await products.updateOne(target, update);
+        if (!result.matchedCount) return { error: "warehouseChanged" };
+      } else {
+        const error = await approvedMutation(session._id, {
+          scope: "movement", id: movementId, productId: target._id, revision: target.revision,
+          operation: operation === "remove" ? "delete" : "edit",
+        }, async (dbSession) => {
+          const result = await products.updateOne(target, update, { session: dbSession });
+          if (!result.matchedCount) return "warehouseChanged";
+        });
+        if (error) return { error };
+      }
     }
   } catch (error) {
     console.error("Stock movement save failed", error instanceof Error ? error.name : "Unknown error");

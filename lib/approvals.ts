@@ -1,0 +1,9 @@
+export const approvalsPath = "/dashboard/approvals";
+export type ApprovalTarget = {
+  scope: "finance" | "product" | "movement";
+  id: string;
+  productId?: string;
+  revision: number;
+  operation: "edit" | "delete";
+};
+export type ApprovalStatus = "pending" | "approved" | "rejected" | "used";

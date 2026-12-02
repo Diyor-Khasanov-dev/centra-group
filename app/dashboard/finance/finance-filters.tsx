@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Dropdown } from "@/app/ui/dropdown";
-import { currencies, entryKinds, financeSorts, financeUrl, paymentMethods, type FinanceQuery } from "@/lib/finance";
+import { reportingCurrencies, entryKinds, financeSorts, financeUrl, paymentMethods, type FinanceQuery } from "@/lib/finance";
 import { messages, type Locale } from "@/lib/messages";
 
 export function FinanceFilters({ locale, query }: { locale: Locale; query: FinanceQuery }) {
@@ -47,7 +47,7 @@ export function ReportCurrency({ locale, query }: { locale: Locale; query: Finan
   const router = useRouter();
   return (
     <Dropdown label={messages[locale].displayCurrency} value={query.display} compact
-      options={currencies.map((value) => ({ value, label: value }))}
+      options={reportingCurrencies.map((value) => ({ value, label: value }))}
       onChange={(value) => router.push(financeUrl({ ...query, display: value === "USD" ? "USD" : "UZS" }), { scroll: false })} />
   );
 }

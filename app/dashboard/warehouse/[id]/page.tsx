@@ -2,6 +2,9 @@ import { randomUUID } from "node:crypto";
 import { ChevronRight, Plus } from "lucide-react";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
+import { ApprovalGate } from "../../approvals/approval-gate";
+import { approvalStatus } from "@/lib/approval-data";
+import type { ApprovalTarget } from "@/lib/approvals";
 import { RouteDialog } from "@/app/ui/route-dialog";
 import { getLocale } from "@/lib/locale";
 import { messages } from "@/lib/messages";
@@ -37,6 +40,11 @@ export default async function ProductPage({ params, searchParams }: PageProps<"/
   if (selection && selection !== "new" && selection !== "product" && !current && !deletingProduct) redirect(closeUrl);
   const details = { _id: id, name: product.name, threshold: product.threshold, revision: product.revision };
   const movement = current && { id: current.id, kind: current.kind, quantity: current.quantity };
+  const approvalTarget: ApprovalTarget | null = deletingProduct || selection === "product"
+    ? { scope: "product", id, revision: product.revision, operation: deletingProduct ? "delete" : "edit" }
+    : current ? { scope: "movement", id: current.id, productId: id, revision: product.revision, operation: removing ? "delete" : "edit" }
+      : null;
+  const approval = approvalTarget ? await approvalStatus(session._id, approvalTarget) : undefined;
   const visible = product.movements.slice().reverse().slice((page - 1) * pageSize, page * pageSize);
   const status = stockStatus(product);
 
@@ -93,9 +101,20 @@ export default async function ProductPage({ params, searchParams }: PageProps<"/
           : selection === "product" ? t.editProduct : current ? t.editMovement : t.addMovement}
           closeLabel={t.close} closeUrl={closeUrl} queryParam="movement" fallbackTriggerId="movement-new"
           triggerId={deletingProduct ? "movement-product-delete" : selection === "product" ? "movement-product-edit" : `movement-${current?.id ?? "new"}`}>
-          {deletingProduct || removing ? <StockDelete locale={locale} product={details} page={page} movement={movement} />
-            : selection === "product" ? <ProductForm id={id} locale={locale} product={details} closeUrl={closeUrl} />
-            : <MovementForm locale={locale} id={movement?.id ?? randomUUID()} product={details} movement={movement} page={page} />}
+          {approvalTarget ? (
+            <>
+              <ApprovalGate key={product.revision} status={approval} target={approvalTarget} locale={locale}>
+                {deletingProduct || removing ? <StockDelete locale={locale} product={details} page={page} movement={movement} />
+                  : selection === "product" ? <ProductForm id={id} locale={locale} product={details} closeUrl={closeUrl} />
+                  : <MovementForm locale={locale} id={movement?.id ?? randomUUID()} product={details} movement={movement} page={page} />}
+              </ApprovalGate>
+              {current && !removing && approval !== "approved" && (
+                <div className="account-actions">
+                  <Link href={productUrl(id, `delete-${current.id}`, page)} replace scroll={false} className="button-link button-secondary button-danger">{t.deleteMovement}</Link>
+                </div>
+              )}
+            </>
+          ) : <MovementForm locale={locale} id={randomUUID()} product={details} page={page} />}
         </RouteDialog>
       )}
     </section>

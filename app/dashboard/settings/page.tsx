@@ -3,7 +3,6 @@ import { initialDirectorUsername } from "@/lib/director.mjs";
 import { getLocale } from "@/lib/locale";
 import { messages } from "@/lib/messages";
 import { getSession } from "@/lib/session";
-import { AccountSettings } from "./account-settings";
 
 export async function generateMetadata() {
   const [session, locale] = await Promise.all([getSession(), getLocale()]);
@@ -20,7 +19,7 @@ export default async function SettingsPage() {
         <h1 id="settings-heading">{session.role === "director" ? messages[locale].settings : messages[locale].profile}</h1>
       </header>
       {session.role === "director"
-        ? <AccountSettings username={session.username ?? initialDirectorUsername} locale={locale} />
+        ? <div className="account-panel profile-name">{session.fullName ?? session.username ?? initialDirectorUsername}</div>
         : <div className="account-panel profile-name">{session.fullName ?? messages[locale][session.role]}</div>}
     </section>
   );

@@ -42,6 +42,8 @@ export function EntryForm({ locale, id, entry, query, closeUrl, today }: {
   const [kind, setKind] = useState<string>(entry?.kind ?? query.kind ?? "income");
   const [method, setMethod] = useState<string>(entry?.method ?? query.method ?? "cash");
   const [currency, setCurrency] = useState<string>(entry?.currency ?? query.display);
+  const [counterparty, setCounterparty] = useState(entry?.counterparty ?? "");
+  const [usdtRate, setUsdtRate] = useState(entry?.usdtRate ? rateField(entry.usdtRate) : "");
   const [name, setName] = useState(entry?.name ?? "");
   const [amount, setAmount] = useState(entry ? amountField(entry.amount) : "");
   const [date, setDate] = useState(entry?.date ?? today);
@@ -59,6 +61,11 @@ export function EntryForm({ locale, id, entry, query, closeUrl, today }: {
         <input id="entry-name" name="name" value={name} onChange={(e) => setName(e.target.value)} maxLength={120} required />
       </div>
       <div className="setting-row">
+        <label htmlFor="entry-counterparty">{kind === "income" ? t.fromWhom : t.toWhom}</label>
+        <input id="entry-counterparty" name="counterparty" required maxLength={120} value={counterparty}
+          onChange={(event) => setCounterparty(event.target.value)} />
+      </div>
+      <div className="setting-row">
         <label htmlFor="entry-currency">{t.currency}</label>
         <Dropdown id="entry-currency" name="currency" value={currency} onChange={setCurrency}
           options={currencies.map((value) => ({ value, label: value }))} />
@@ -70,8 +77,16 @@ export function EntryForm({ locale, id, entry, query, closeUrl, today }: {
       </div>
       <div className="setting-row">
         <label htmlFor="entry-date">{t.date}</label>
-        <input id="entry-date" name="date" type="date" value={date} onChange={(e) => setDate(e.target.value)} required />
+        <input id="entry-date" name="date" type="date" value={date} onChange={(e) => { setDate(e.target.value); setUsdtRate(""); }} required />
       </div>
+      {currency === "USDT" && <div className="setting-row">
+        <label htmlFor="entry-usdt-rate">{t.usdtRate}</label>
+        <div className="field">
+          <input id="entry-usdt-rate" name="usdtRate" value={usdtRate} inputMode="decimal" maxLength={14} required
+            onChange={(event) => setUsdtRate(event.target.value)} aria-describedby="entry-usdt-help" />
+          <p className="field-help" id="entry-usdt-help">{t.usdtRateHint} {date}</p>
+        </div>
+      </div>}
       <div className="setting-row">
         <label htmlFor="entry-method">{t.paymentMethod}</label>
         <Dropdown id="entry-method" name="method" value={method} onChange={setMethod}
