@@ -1,6 +1,6 @@
 import "server-only";
 
-import { MongoClient } from "mongodb";
+import { MongoClient, type ClientSession } from "mongodb";
 import type { WorkerRole } from "./workers";
 
 export type Account = {
@@ -48,4 +48,8 @@ export function authCollections() {
     // Session revocations share the existing expiresAt TTL index.
     revocations: db.collection<{ _id: string; expiresAt: Date }>("login_windows"),
   };
+}
+
+export function databaseTransaction<T>(work: (session: ClientSession) => Promise<T>) {
+  return getDatabaseClient().withSession((session) => session.withTransaction(() => work(session)));
 }

@@ -1,5 +1,7 @@
 "use server";
 
+import { recordActivity } from "@/lib/activity";
+import { databaseTransaction } from "@/lib/database";
 import { approvedMutation } from "@/lib/approval-data";
 import { Decimal128, MongoServerError } from "mongodb";
 import { revalidatePath } from "next/cache";
@@ -59,10 +61,14 @@ export async function saveEntry(_previous: State, form: FormData): Promise<State
       const error = await approvedMutation(session._id, { scope: "finance", id, revision: existing.revision, operation: "edit" }, async (dbSession) => {
         const result = await entries.updateOne(existing, { $set: changes, $unset: { usdtRate: "" }, $inc: { revision: 1 } }, { session: dbSession });
         if (!result.matchedCount) return "financeChanged";
+        await recordActivity(session, { area: "finance", change: "activityEdited", title: name }, dbSession);
       });
       if (error) return { error };
     } else {
-      await entries.insertOne({ _id: id, ...changes, revision: 0, createdAt: now, createdBy: session._id });
+      await databaseTransaction(async (dbSession) => {
+        await entries.insertOne({ _id: id, ...changes, revision: 0, createdAt: now, createdBy: session._id }, { session: dbSession });
+        await recordActivity(session, { area: "finance", change: "activityCreated", title: name }, dbSession);
+      });
     }
   } catch (error) {
     if (!editing && error instanceof MongoServerError && error.code === 11000) {
@@ -86,11 +92,12 @@ export async function deleteEntry(_previous: State, form: FormData): Promise<Sta
   try {
     const error = await approvedMutation(session._id,
       { scope: "finance", id: existing._id, revision: existing.revision, operation: "delete" }, async (dbSession) => {
-        const result = await financeEntries().updateOne(existing, {
+        const entry = await financeEntries().findOneAndUpdate(existing, {
           $set: { deletedAt: new Date(), deletedBy: session._id },
           $inc: { revision: 1 },
         }, { session: dbSession });
-        if (!result.matchedCount) return "financeChanged";
+        if (!entry) return "financeChanged";
+        await recordActivity(session, { area: "finance", change: "activityDeleted", title: entry.name }, dbSession);
       });
     if (error) return { error };
   } catch (error) {

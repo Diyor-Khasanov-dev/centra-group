@@ -41,7 +41,7 @@ export async function requestApproval(target: ApprovalTarget): Promise<RequestSt
         ...(target.scope === "product" && target.operation === "delete" ? { movements: { $size: 0 } } : {}),
       }, { projection: { name: 1, unit: 1, ...(target.scope === "movement" ? { movements: { $elemMatch: { id: target.id } } } : {}) } });
       const movement = product?.movements?.[0];
-      title = product ? (movement ? `${product.name} · ${movement.day} · ${quantityField(movement.quantity, product.unit)}` : product.name) : undefined;
+      title = product && !movement?.supplyId ? (movement ? `${product.name} · ${movement.day} · ${quantityField(movement.quantity, product.unit)}` : product.name) : undefined;
     }
     if (!title) return { error: "approvalStale" };
 

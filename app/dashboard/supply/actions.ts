@@ -3,6 +3,7 @@
 import { MongoServerError } from "mongodb";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { recordActivity } from "@/lib/activity";
 import { approvalStatus, approvedMutation } from "@/lib/approval-data";
 import { parseAmount } from "@/lib/finance";
 import type { MessageKey } from "@/lib/messages";
@@ -10,8 +11,9 @@ import { parseQuantity, units } from "@/lib/quantity";
 import { getRecipient, nextSupplyNumber, requireSupplier, requireSupplyAccess, supplyExpenses } from "@/lib/supply-data";
 import { supplyPath, supplyUrl, type SupplyInvoice } from "@/lib/supply";
 import { deleteInvoice, prepareInvoice, uploadInvoice } from "@/lib/supply-invoices";
-import { isWarehouseId } from "@/lib/warehouse";
-import { isEmploymentDate } from "@/lib/workers";
+import { appendStock, removeSupplyStock, stockTransaction } from "@/lib/stock-write";
+import { isWarehouseId, productName, warehousePath } from "@/lib/warehouse";
+import { employmentToday, isEmploymentDate } from "@/lib/workers";
 
 type State = { error?: MessageKey };
 const active = { deletedAt: { $exists: false } };
@@ -28,6 +30,8 @@ function submittedRevision(form: FormData) {
 
 function complete(form: FormData): never {
   revalidatePath(supplyPath);
+  revalidatePath(warehousePath, "layout");
+  revalidatePath("/dashboard");
   const page = text(form, "page");
   redirect(supplyUrl(/^\d{1,5}$/.test(page) ? Math.max(1, Number(page)) : 1));
 }
@@ -63,7 +67,7 @@ export async function saveSupply(_previous: State, form: FormData): Promise<Stat
     const fields = { date, product, from, recipientId, recipientName: recipient.fullName, unit, quantity, price: price.toString() };
     const identity = { _id, supplierId: actor._id, ...active };
     const editTarget = revision !== null ? { scope: "supply" as const, id: _id, revision, operation: "edit" as const } : null;
-    const prior = await records.findOne({ _id }, { projection: { _id: 1, invoice: 1, supplierId: 1, revision: 1 } });
+    const prior = await records.findOne({ _id }, { projection: { _id: 1, invoice: 1, supplierId: 1, revision: 1, stockProductId: 1 } });
     if (editTarget && (prior?.supplierId !== actor._id || prior.revision !== editTarget.revision)) {
       return { error: "approvalStale" };
     }
@@ -83,11 +87,21 @@ export async function saveSupply(_previous: State, form: FormData): Promise<Stat
       }
       if (editTarget) {
         const error = await approvedMutation(actor._id, editTarget, async (session) => {
+          if (prior?.stockProductId) {
+            const removed = await removeSupplyStock(prior.stockProductId, _id, session);
+            if (removed.error) return removed.error;
+            await recordActivity(actor, {
+              area: "warehouse", change: "activityReversed", title: removed.name, productId: prior.stockProductId,
+            }, session);
+          }
           const result = await records.updateOne({ ...identity, revision: editTarget.revision }, {
             $set: { ...fields, ...(uploaded ? { invoice: uploaded } : {}), updatedAt: now },
-            $unset: { verifiedAt: "" }, $inc: { revision: 1 },
+            $unset: { verifiedAt: "", stockProductId: "" }, $inc: { revision: 1 },
           }, { session });
-          if (!result.matchedCount) return "approvalStale";
+          if (!result.matchedCount) {
+            if (prior?.stockProductId) throw new Error("Supply changed during receipt reversal");
+            return "approvalStale";
+          }
         });
         if (error) {
           if (uploaded) await deleteInvoice(uploaded.key);
@@ -122,10 +136,21 @@ export async function deleteSupply(_previous: State, form: FormData): Promise<St
   if (!isWarehouseId(_id) || revision === null) return { error: "checkFields" };
   try {
     const error = await approvedMutation(actor._id, { scope: "supply", id: _id, revision, operation: "delete" }, async (session) => {
-      const result = await supplyExpenses().updateOne({ _id, revision, supplierId: actor._id, ...active }, {
+      const records = supplyExpenses();
+      const target = { _id, revision, supplierId: actor._id, ...active };
+      const entry = await records.findOne(target, { session });
+      if (!entry) return "approvalStale";
+      if (entry.stockProductId) {
+        const removed = await removeSupplyStock(entry.stockProductId, _id, session);
+        if (removed.error) return removed.error;
+        await recordActivity(actor, {
+          area: "warehouse", change: "activityReversed", title: removed.name, productId: entry.stockProductId,
+        }, session);
+      }
+      const result = await records.updateOne(target, {
         $set: { deletedAt: new Date(), updatedAt: new Date() }, $inc: { revision: 1 },
       }, { session });
-      if (!result.matchedCount) return "approvalStale";
+      if (!result.matchedCount) throw new Error("Supply changed during deletion");
     });
     if (error) return { error };
   } catch (error) {
@@ -143,10 +168,27 @@ export async function verifySupply(_previous: State, form: FormData): Promise<St
 
   try {
     const now = new Date();
-    const updated = await supplyExpenses().updateOne({
-      _id, revision, recipientId: actor._id, verifiedAt: { $exists: false }, ...active,
-    }, { $set: { verifiedAt: now, updatedAt: now }, $inc: { revision: 1 } });
-    if (!updated.matchedCount) return { error: "approvalStale" };
+    const error = await stockTransaction(async (session) => {
+      const records = supplyExpenses();
+      const target = { _id, revision, recipientId: actor._id, verifiedAt: { $exists: false }, ...active };
+      const expense = await records.findOne(target, { session });
+      if (!expense) return "approvalStale";
+      const name = productName(expense.product);
+      if (!name) return "checkFields";
+      const result = await appendStock(name, expense.unit, {
+        id: _id, supplyId: _id, kind: "receipt", quantity: expense.quantity,
+        day: employmentToday(), createdAt: now, createdBy: actor._id,
+      }, session);
+      if ("error" in result) return result.error;
+      const updated = await records.updateOne(target, {
+        $set: { verifiedAt: now, updatedAt: now, stockProductId: result.productId }, $inc: { revision: 1 },
+      }, { session });
+      if (!updated.matchedCount) throw new Error("Supply changed during receipt");
+      await recordActivity(actor, {
+        area: "warehouse", change: "activityReceived", title: result.name, productId: result.productId,
+      }, session);
+    });
+    if (error) return { error };
   } catch (error) {
     console.error("Supply verification failed", error instanceof Error ? error.name : "Unknown error");
     return { error: "saveError" };

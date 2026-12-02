@@ -1,4 +1,5 @@
 import { WarehouseOverview } from "./warehouse/overview";
+import { financePath } from "@/lib/finance";
 import { redirect } from "next/navigation";
 import { getLocale } from "@/lib/locale";
 import { messages } from "@/lib/messages";
@@ -11,13 +12,14 @@ export async function generateMetadata() {
 export default async function Dashboard() {
   const [session, locale] = await Promise.all([getSession(), getLocale()]);
   if (!session) redirect("/");
+  if (session.role === "director") redirect(financePath);
   const t = messages[locale];
   if (session.role === "warehouseman") return <WarehouseOverview locale={locale} />;
 
   return (
     <div className="dashboard-heading dashboard-welcome">
-      <h1>{session.role === "director" ? t.helloDirector : `${t.hello}, ${session.fullName}.`}</h1>
-      {session.role !== "director" && <p className="intro">{t[session.role]}</p>}
+      <h1>{`${t.hello}, ${session.fullName ?? t[session.role]}.`}</h1>
+      <p className="intro">{t[session.role]}</p>
     </div>
   );
 }

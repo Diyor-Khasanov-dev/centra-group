@@ -36,6 +36,7 @@ export type SupplyExpense = {
   updatedAt: Date;
   invoice?: SupplyInvoice;
   verifiedAt?: Date;
+  stockProductId?: string;
   deletedAt?: Date;
 };
 

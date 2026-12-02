@@ -1,11 +1,11 @@
 import { randomUUID } from "node:crypto";
-import { ChevronRight, PackageOpen, Plus } from "lucide-react";
+import { ChevronRight, Download, PackageOpen, Plus } from "lucide-react";
 import Link from "next/link";
 import { RouteDialog } from "@/app/ui/route-dialog";
 import { getLocale } from "@/lib/locale";
 import { formatQuantity } from "@/lib/quantity";
 import { messages } from "@/lib/messages";
-import { getProducts, requireWarehouseAccess } from "@/lib/warehouse-data";
+import { getProducts, requireWarehouseAccess, sortProducts } from "@/lib/warehouse-data";
 import { canViewWarehouseOverview, productUrl, stockStatus, warehouseOverviewPath, warehousePath, warehouseViews } from "@/lib/warehouse";
 import { MovementForm } from "./forms";
 
@@ -19,13 +19,12 @@ export default async function WarehousePage({ searchParams }: PageProps<"/dashbo
   const [locale, params, products] = await Promise.all([getLocale(), searchParams, getProducts()]);
   const t = messages[locale];
   const numberLocale = locale === "ru" ? "ru-RU" : "uz-Latn-UZ";
-  const collator = new Intl.Collator(numberLocale, { numeric: true, sensitivity: "base" });
   const canSeeOverview = canViewWarehouseOverview(session.role);
   const view = canSeeOverview ? warehouseViews.find((item) => item === params.view) ?? null : null;
   const url = view ? `${warehousePath}?view=${view}` : warehousePath;
   const visible = products.filter((product) => view === "lowStock" || view === "outOfStock"
     ? stockStatus(product) === view : true);
-  visible.sort((a, b) => collator.compare(a.name, b.name) || a._id.localeCompare(b._id));
+  sortProducts(visible, numberLocale);
   const explanations = { products: t.productsExplanation, lowStock: t.lowExplanation, outOfStock: t.outExplanation };
   const columns = [t.productName, t.onHand, t.lowThreshold, t.status];
 
@@ -37,6 +36,9 @@ export default async function WarehousePage({ searchParams }: PageProps<"/dashbo
           <p className="intro">{view ? explanations[view] : t.warehouseDescription}</p>
         </div>
         <div className="finance-toolbar">
+          {session.role === "accountant" && <a href={`${warehousePath}/excel`} className="button-link button-secondary">
+            <Download size={17} aria-hidden="true" /> {t.excelExport}
+          </a>}
           {view && <Link href={warehousePath} className="button-link button-secondary">{t.warehouse}</Link>}
           {canSeeOverview && <Link href={warehouseOverviewPath} className="button-link button-secondary">{t.warehouseOverview}</Link>}
           {canEdit && <Link id="movement-create" href={`${url}${view ? "&" : "?"}operation=new`} scroll={false} className="button-link button-primary">
