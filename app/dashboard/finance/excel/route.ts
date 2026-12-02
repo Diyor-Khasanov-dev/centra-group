@@ -1,4 +1,4 @@
-import { getFinanceRate, listFinance, requireAccountant } from "@/lib/finance-data";
+import { getLegacyUsdRate, listFinance, requireAccountant } from "@/lib/finance-data";
 import { excelRows, makeWorkbook } from "@/lib/finance-excel";
 import { parseFinanceQuery } from "@/lib/finance";
 import { getLocale } from "@/lib/locale";
@@ -10,8 +10,8 @@ export async function GET(request: Request) {
   const params = new URL(request.url).searchParams;
   const template = params.get("template") === "1";
   const query = parseFinanceQuery(Object.fromEntries(params));
-  const rate = template ? null : await getFinanceRate();
-  const entries = template ? [] : await listFinance({ ...query, page: 1 }, excelRows, locale, rate?.rate ?? null);
+  const rate = template ? null : await getLegacyUsdRate();
+  const entries = template ? [] : await listFinance({ ...query, page: 1 }, excelRows, locale, rate);
   if (entries.length > excelRows) {
     return new Response(messages[locale].excelLimit, { status: 413, headers: { "Cache-Control": "private, no-store" } });
   }

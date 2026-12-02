@@ -11,15 +11,15 @@ export const excelRows = 1000;
 export const excelBytes = 512 * 1024;
 const headers = ["name", "amount", "currency", "date", "kind", "method"];
 
-function localizedHeaders(locale: Locale, expanded = false) {
+function localizedHeaders(locale: Locale, rateHeader?: string) {
   const t = messages[locale];
-  return [t.entryName, t.amount, t.currency, t.date, t.entryKind, t.paymentMethod, ...(expanded ? [t.counterparty, t.usdtRate] : [])];
+  return [t.entryName, t.amount, t.currency, t.date, t.entryKind, t.paymentMethod, ...(rateHeader ? [t.counterparty, rateHeader] : [])];
 }
 
 export async function makeWorkbook(entries: FinanceEntry[], locale: Locale) {
   const book = new ExcelJS.Workbook();
   const sheet = book.addWorksheet("Transactions");
-  sheet.addRow(localizedHeaders(locale, true));
+  sheet.addRow(localizedHeaders(locale, messages[locale].usdRate));
   sheet.getRow(1).font = { bold: true };
   sheet.columns.forEach((column, index) => { column.width = index === 0 ? 36 : 20; });
   sheet.views = [{ state: "frozen", ySplit: 1 }];
@@ -27,7 +27,7 @@ export async function makeWorkbook(entries: FinanceEntry[], locale: Locale) {
   sheet.getColumn(4).numFmt = "@";
   for (const entry of entries) {
     sheet.addRow([entry.name, Number(amountField(entry.amount)), entry.currency, entry.date, entry.kind, entry.method,
-      entry.counterparty ?? "", entry.usdtRate ? Number(rateField(entry.usdtRate)) : ""]);
+      entry.counterparty ?? "", entry.usdRate ? Number(rateField(entry.usdRate)) : ""]);
   }
   return book.xlsx.writeBuffer();
 }
@@ -73,7 +73,10 @@ export async function readWorkbook(bytes: Buffer) {
   const book = new ExcelJS.Workbook();
   await book.xlsx.load(new Uint8Array(bytes).buffer);
   const [sheet] = book.worksheets;
-  const formats = [headers, localizedHeaders("ru"), localizedHeaders("uz"), localizedHeaders("ru", true), localizedHeaders("uz", true)];
+  const formats = [headers, localizedHeaders("ru"), localizedHeaders("uz"),
+    localizedHeaders("ru", messages.ru.usdRate), localizedHeaders("uz", messages.uz.usdRate),
+    localizedHeaders("ru", "Курс USDT в UZS"), localizedHeaders("uz", "USDT ning UZS kursi"),
+  ];
   const columns = sheet && formats.find((format) => sheet.actualColumnCount === format.length &&
     format.every((name, index) => sheet.getRow(1).getCell(index + 1).value === name));
   if (!sheet || book.worksheets.length !== 1 || !columns || sheet.rowCount > excelRows + 1) {
@@ -93,14 +96,14 @@ export async function readWorkbook(bytes: Buffer) {
     const kind = entryKinds.find((value) => value === rawKind);
     const method = paymentMethods.find((value) => value === rawMethod);
     const counterparty = typeof rawCounterparty === "string" ? rawCounterparty.trim().replace(/\s+/gu, " ") : "";
-    const usdtRate = currency === "USDT" && (typeof rawRate === "string" || typeof rawRate === "number")
+    const usdRate = currency === "USD" && (typeof rawRate === "string" || typeof rawRate === "number")
       ? parseRate(String(rawRate)) : null;
-    if ((currency === "USDT" && usdtRate === null) || counterparty.length > 120 ||
+    if ((currency === "USD" && usdRate === null) || counterparty.length > 120 ||
         (rawCounterparty != null && typeof rawCounterparty !== "string")) return { error: "excelRow" as const, line };
     if (!name || name.length > 120 || !amount || !currency || !kind || !method || !isEmploymentDate(date)) {
       return { error: "excelRow" as const, line };
     }
-    entries.push({ name, amount: amount.toString(), currency, date, kind, method, ...(counterparty ? { counterparty } : {}), ...(usdtRate ? { usdtRate } : {}) });
+    entries.push({ name, amount: amount.toString(), currency, date, kind, method, ...(counterparty ? { counterparty } : {}), ...(usdRate ? { usdRate } : {}) });
   }
   return entries.length ? { entries } : { error: "excelFormat" as const };
 }

@@ -1,12 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState, useState } from "react";
+import { startTransition, useActionState, useState, type FormEvent } from "react";
 import { Dropdown } from "@/app/ui/dropdown";
 import type { FinanceEntry } from "@/lib/finance-data";
 import { amountField, currencies, entryKinds, paymentMethods, rateField, type FinanceQuery } from "@/lib/finance";
 import { messages, type Locale } from "@/lib/messages";
-import { deleteEntry, saveEntry, saveRate } from "./actions";
+import { deleteEntry, saveEntry } from "./actions";
 
 function EntryContext({ id, revision, query }: { id: string; revision?: number; query: FinanceQuery }) {
   return (
@@ -26,7 +26,6 @@ function QueryFields({ query }: { query: FinanceQuery }) {
       <input type="hidden" name="filterKind" value={query.kind ?? ""} />
       <input type="hidden" name="filterMethod" value={query.method ?? ""} />
       <input type="hidden" name="period" value={query.period} />
-      <input type="hidden" name="display" value={query.display} />
       <input type="hidden" name="start" value={query.start ?? ""} />
       <input type="hidden" name="end" value={query.end ?? ""} />
     </>
@@ -41,15 +40,23 @@ export function EntryForm({ locale, id, entry, query, closeUrl, today }: {
   const [entryId] = useState(id);
   const [kind, setKind] = useState<string>(entry?.kind ?? query.kind ?? "income");
   const [method, setMethod] = useState<string>(entry?.method ?? query.method ?? "cash");
-  const [currency, setCurrency] = useState<string>(entry?.currency ?? query.display);
+  const [currency, setCurrency] = useState<string>(entry?.currency ?? "UZS");
   const [counterparty, setCounterparty] = useState(entry?.counterparty ?? "");
-  const [usdtRate, setUsdtRate] = useState(entry?.usdtRate ? rateField(entry.usdtRate) : "");
+  const [usdRate, setUsdRate] = useState(entry?.usdRate ? rateField(entry.usdRate) : "");
   const [name, setName] = useState(entry?.name ?? "");
   const [amount, setAmount] = useState(entry ? amountField(entry.amount) : "");
   const [date, setDate] = useState(entry?.date ?? today);
 
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (pending) return;
+    const form = new FormData(event.currentTarget);
+    // An action form automatically resets Radix's native selects after validation errors.
+    startTransition(() => action(form));
+  }
+
   return (
-    <form action={action} className="account-panel worker-form" aria-busy={pending}>
+    <form onSubmit={submit} className="account-panel worker-form" aria-busy={pending}>
       <EntryContext id={entryId} revision={entry?.revision} query={query} />
       <div className="setting-row">
         <label htmlFor="entry-kind">{t.entryKind}</label>
@@ -75,18 +82,18 @@ export function EntryForm({ locale, id, entry, query, closeUrl, today }: {
         <input id="entry-amount" name="amount" inputMode="decimal" value={amount}
           onChange={(e) => setAmount(e.target.value)} maxLength={15} required />
       </div>
-      <div className="setting-row">
-        <label htmlFor="entry-date">{t.date}</label>
-        <input id="entry-date" name="date" type="date" value={date} onChange={(e) => { setDate(e.target.value); setUsdtRate(""); }} required />
-      </div>
-      {currency === "USDT" && <div className="setting-row">
-        <label htmlFor="entry-usdt-rate">{t.usdtRate}</label>
+      {currency === "USD" && <div className="setting-row">
+        <label htmlFor="entry-usd-rate">{t.usdRate}</label>
         <div className="field">
-          <input id="entry-usdt-rate" name="usdtRate" value={usdtRate} inputMode="decimal" maxLength={14} required
-            onChange={(event) => setUsdtRate(event.target.value)} aria-describedby="entry-usdt-help" />
-          <p className="field-help" id="entry-usdt-help">{t.usdtRateHint} {date}</p>
+          <input id="entry-usd-rate" name="usdRate" value={usdRate} inputMode="decimal" maxLength={14} required
+            onChange={(event) => setUsdRate(event.target.value)} aria-describedby="entry-usd-help" />
+          <p className="field-help" id="entry-usd-help">{t.usdRateHint}</p>
         </div>
       </div>}
+      <div className="setting-row">
+        <label htmlFor="entry-date">{t.date}</label>
+        <input id="entry-date" name="date" type="date" value={date} onChange={(e) => setDate(e.target.value)} required />
+      </div>
       <div className="setting-row">
         <label htmlFor="entry-method">{t.paymentMethod}</label>
         <Dropdown id="entry-method" name="method" value={method} onChange={setMethod}
@@ -125,34 +132,6 @@ export function EntryDelete({ entry, query, locale }: { entry: FinanceEntry; que
         </div>
       )}
       {state.error && <p className="form-error worker-form-error" role="alert">{t[state.error]}</p>}
-    </form>
-  );
-}
-
-export function RateForm({ locale, query, closeUrl, current }: {
-  locale: Locale; query: FinanceQuery; closeUrl: string; current: { rate: number; revision: number } | null;
-}) {
-  const t = messages[locale];
-  const [state, action, pending] = useActionState(saveRate, {});
-  const [value, setValue] = useState(current ? rateField(current.rate) : "");
-
-  return (
-    <form action={action} className="account-panel worker-form" aria-busy={pending}>
-      <QueryFields query={query} />
-      <input type="hidden" name="rateRevision" value={current?.revision ?? ""} />
-      <div className="setting-row">
-        <label htmlFor="exchange-rate">1 USD = UZS</label>
-        <div className="field">
-          <input id="exchange-rate" name="rate" inputMode="decimal" value={value} onChange={(event) => setValue(event.target.value)}
-            maxLength={14} required aria-describedby="rate-hint" />
-          <p id="rate-hint" className="field-help">{t.rateHint}</p>
-        </div>
-      </div>
-      {state.error && <p role="alert" className="form-error worker-form-error">{t[state.error]}</p>}
-      <div className="account-actions">
-        <Link className="button-link button-secondary" href={closeUrl} replace scroll={false}>{t.cancel}</Link>
-        <button type="submit" className="button-primary" disabled={pending}>{pending ? t.saving : t.save}</button>
-      </div>
     </form>
   );
 }

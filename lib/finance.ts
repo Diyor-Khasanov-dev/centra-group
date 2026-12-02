@@ -1,9 +1,7 @@
 import { isEmploymentDate, type Role } from "./workers";
 
-export const reportingCurrencies = ["UZS", "USD"] as const;
-export const currencies = [...reportingCurrencies, "USDT"] as const;
+export const currencies = ["UZS", "USD"] as const;
 export type Currency = typeof currencies[number];
-export type ReportCurrency = typeof reportingCurrencies[number];
 export const rateScale = 10000;
 
 export const entryKinds = ["income", "expense"] as const;
@@ -16,19 +14,18 @@ export type EntryKind = typeof entryKinds[number];
 export type PaymentMethod = typeof paymentMethods[number];
 export type FinanceSort = typeof financeSorts[number];
 
-export type FinanceQuery = { page: number; sort: FinanceSort; kind?: EntryKind; method?: PaymentMethod; display: ReportCurrency; period: FinancePeriod; start?: string; end?: string };
+export type FinanceQuery = { page: number; sort: FinanceSort; kind?: EntryKind; method?: PaymentMethod; period: FinancePeriod; start?: string; end?: string };
 
 export function canViewFinance(role: Role) {
   return role === "director" || role === "accountant";
 }
 
-export function parseFinanceQuery(values: { page?: unknown; sort?: unknown; kind?: unknown; method?: unknown; display?: unknown; period?: unknown; start?: unknown; end?: unknown }): FinanceQuery {
+export function parseFinanceQuery(values: { page?: unknown; sort?: unknown; kind?: unknown; method?: unknown; period?: unknown; start?: unknown; end?: unknown }): FinanceQuery {
   return {
     page: typeof values.page === "string" && /^\d{1,5}$/.test(values.page) ? Math.max(1, Number(values.page)) : 1,
     sort: financeSorts.find((value) => value === values.sort) ?? "newest",
     kind: entryKinds.find((value) => value === values.kind),
     method: paymentMethods.find((value) => value === values.method),
-    display: values.display === "USD" ? "USD" : "UZS",
     period: financePeriods.find((period) => period === values.period) ?? "all",
     start: typeof values.start === "string" && isEmploymentDate(values.start) ? values.start : undefined,
     end: typeof values.end === "string" && isEmploymentDate(values.end) ? values.end : undefined,
@@ -44,7 +41,6 @@ export function financeUrl(query?: FinanceQuery, entry?: string) {
   if (query?.kind) params.set("kind", query.kind);
   if (query?.method) params.set("method", query.method);
   if (query && query.period !== "all") params.set("period", query.period);
-  if (query?.display === "USD") params.set("display", query.display);
   if (query?.start) params.set("start", query.start);
   if (query?.end) params.set("end", query.end);
   if (entry) params.set("entry", entry);
@@ -93,16 +89,8 @@ export function rateField(scaled: number) {
   return (scaled / rateScale).toFixed(4).replace(/0+$/, "").replace(/\.$/, "");
 }
 
-export function convertTotals(uzs: bigint, usd: bigint, currency: ReportCurrency, rate: number | null, usdtScaled: bigint) {
+// Ledger amounts are positive. Round each converted operation to the nearest minor unit.
+export function toUzsMinorUnits(amount: bigint, rate: number) {
   const scale = BigInt(rateScale);
-  const exchange = rate === null ? null : BigInt(rate);
-  const base = uzs * scale + usdtScaled;
-  if (exchange === null && (currency === "UZS" ? usd !== BigInt(0) : base !== BigInt(0))) return null;
-  if (exchange === null && currency === "USD") return usd;
-
-  const numerator = base + usd * (exchange ?? BigInt(0));
-  const denominator = currency === "UZS" ? scale : (exchange ?? scale);
-  const absolute = numerator < BigInt(0) ? -numerator : numerator;
-  const rounded = (absolute + denominator / BigInt(2)) / denominator;
-  return numerator < BigInt(0) ? -rounded : rounded;
+  return (amount * BigInt(rate) + scale / BigInt(2)) / scale;
 }

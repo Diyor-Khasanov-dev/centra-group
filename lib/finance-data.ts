@@ -3,7 +3,7 @@ import "server-only";
 import { Decimal128, type Filter, type Sort } from "mongodb";
 import { notFound, redirect } from "next/navigation";
 import { getDatabase } from "./database";
-import { canViewFinance, rateScale, type Currency, type EntryKind, type FinanceQuery, type FinanceSort, type PaymentMethod } from "./finance";
+import { canViewFinance, rateScale, toUzsMinorUnits, type Currency, type EntryKind, type FinanceQuery, type FinanceSort, type PaymentMethod } from "./finance";
 import { getSession } from "./session";
 
 type FinanceRecord = {
@@ -12,7 +12,8 @@ type FinanceRecord = {
   kind: EntryKind;
   method: PaymentMethod;
   amount: Decimal128;
-  currency?: Currency;
+  currency?: Currency | "USDT";
+  usdRate?: number | null;
   counterparty?: string;
   usdtRate?: number | null;
   date: string;
@@ -25,13 +26,11 @@ type FinanceRecord = {
   deletedBy?: string;
 };
 
-export type FinanceEntry = Pick<FinanceRecord, "_id" | "name" | "kind" | "method" | "date" | "revision" | "counterparty" | "usdtRate"> & { amount: string; currency: Currency };
-const projection = { name: 1, kind: 1, method: 1, amount: 1, currency: 1, counterparty: 1, usdtRate: 1, date: 1, revision: 1 } as const;
-const sortOrders: Record<FinanceSort, Sort> = {
+export type FinanceEntry = Pick<FinanceRecord, "_id" | "name" | "kind" | "method" | "date" | "revision" | "counterparty"> & { amount: string; currency: Currency; usdRate: number | null };
+const projection = { name: 1, kind: 1, method: 1, amount: 1, currency: 1, counterparty: 1, usdRate: 1, usdtRate: 1, date: 1, revision: 1 } as const;
+const sortOrders: Record<Exclude<FinanceSort, "largest" | "smallest">, Sort> = {
   newest: { date: -1, _id: -1 },
   oldest: { date: 1, _id: 1 },
-  largest: { amount: -1, date: -1, _id: -1 },
-  smallest: { amount: 1, currency: 1, counterparty: 1, usdtRate: 1, date: -1, _id: -1 },
   name: { name: 1, _id: 1 },
 };
 
@@ -48,16 +47,36 @@ export async function requireFinance() {
   return session;
 }
 
-function toEntry({ _id, name, kind, method, amount, currency, counterparty, usdtRate, date, revision }: Pick<FinanceRecord, keyof FinanceEntry>): FinanceEntry {
-  return { _id, name, kind, method, amount: amount.toString(), currency: currency ?? "UZS", counterparty, usdtRate, date, revision };
+function toEntry({ _id, name, kind, method, amount, currency, counterparty, usdRate, usdtRate, date, revision }: FinanceRecord, legacyUsdRate: number | null): FinanceEntry {
+  const isLegacyUsdt = currency === "USDT";
+  return {
+    _id, name, kind, method, counterparty, date, revision,
+    amount: isLegacyUsdt && usdtRate ? toUzsMinorUnits(BigInt(amount.toString()), usdtRate).toString() : amount.toString(),
+    currency: currency === "USD" ? "USD" : "UZS",
+    usdRate: currency === "USD" ? usdRate ?? legacyUsdRate : null,
+  };
 }
 
-export function financeRates() {
-  return getDatabase().collection<{ _id: "USD_UZS"; rate: number; revision: number; updatedBy: string; updatedAt: Date }>("finance_settings");
+// Only older USD operations can rely on the last shared rate.
+export async function getLegacyUsdRate() {
+  const settings = getDatabase().collection<{ _id: "USD_UZS"; rate: number }>("finance_settings");
+  return (await settings.findOne({ _id: "USD_UZS" }))?.rate ?? null;
 }
 
-export function getFinanceRate() {
-  return financeRates().findOne({ _id: "USD_UZS" });
+function uzsAmount(legacyUsdRate: number | null) {
+  const rate = {
+    $switch: {
+      branches: [
+        { case: { $eq: ["$currency", "USDT"] }, then: "$usdtRate" },
+        { case: { $eq: ["$currency", "USD"] }, then: { $ifNull: ["$usdRate", legacyUsdRate] } },
+      ],
+      default: rateScale,
+    },
+  };
+  return { $floor: { $divide: [
+    { $add: [{ $multiply: ["$amount", rate] }, rateScale / 2] },
+    rateScale,
+  ] } };
 }
 
 export async function requireAccountant() {
@@ -76,47 +95,47 @@ function financeFilter(query: FinanceQuery): Filter<FinanceRecord> {
   };
 }
 
-export async function listFinance(query: FinanceQuery, size: number, locale: string, rate: number | null) {
+export async function listFinance(query: FinanceQuery, size: number, locale: string, legacyUsdRate: number | null) {
   const filter = financeFilter(query);
   const skip = (query.page - 1) * size;
   if (query.sort === "largest" || query.sort === "smallest") {
     const direction = query.sort === "largest" ? -1 : 1;
-    const isUsd = { $eq: ["$currency", "USD"] };
-    const sortKey = { $multiply: ["$amount", {
-      $switch: {
-        branches: [
-          { case: { $eq: ["$currency", "USDT"] }, then: "$usdtRate" },
-          { case: isUsd, then: rate ?? rateScale },
-        ],
-        default: rateScale,
-      },
-    }] };
     const entries = await financeEntries().aggregate<FinanceRecord>([
       { $match: filter },
-      { $set: { sortAmount: sortKey, ...(rate === null ? { sortCurrency: { $cond: [isUsd, 1, 0] } } : {}) } },
-      { $sort: { ...(rate === null ? { sortCurrency: 1 } : {}), sortAmount: direction, date: -1, _id: -1 } },
+      { $set: { sortAmount: uzsAmount(legacyUsdRate) } },
+      { $set: { missingRate: { $eq: ["$sortAmount", null] } } },
+      { $sort: { missingRate: 1, sortAmount: direction, date: -1, _id: -1 } },
       { $skip: skip }, { $limit: size + 1 }, { $project: projection },
     ]).toArray();
-    return entries.map(toEntry);
+    return entries.map((entry) => toEntry(entry, legacyUsdRate));
   }
   const cursor = financeEntries().find(filter, { projection }).sort(sortOrders[query.sort]).skip(skip).limit(size + 1);
   if (query.sort === "name") cursor.collation({ locale, strength: 2 });
-  return (await cursor.toArray()).map(toEntry);
+  return (await cursor.toArray()).map((entry) => toEntry(entry, legacyUsdRate));
 }
 
-export async function findFinance(id: string) {
+export async function findFinance(id: string, legacyUsdRate: number | null) {
   const entry = await financeEntries().findOne({ _id: id, ...financeVisible }, { projection });
-  return entry ? toEntry(entry) : null;
+  return entry ? toEntry(entry, legacyUsdRate) : null;
 }
 
-export async function financeTotals(bounds: { start: string; end: string } | null) {
-  const totals = await financeEntries().aggregate<{ _id: { kind: EntryKind; method: PaymentMethod; currency: Currency }; total: Decimal128 }>([
+export async function financeTotals(bounds: { start: string; end: string } | null, legacyUsdRate: number | null) {
+  const totals = await financeEntries().aggregate<{
+    _id: { kind: EntryKind; method: PaymentMethod }; total: Decimal128 | number; missingRates: number;
+  }>([
     { $match: { ...financeVisible, ...(bounds ? { date: { $gte: bounds.start, $lt: bounds.end } } : {}) } },
-    { $group: { _id: { kind: "$kind", method: "$method", currency: { $ifNull: ["$currency", "UZS"] } }, total: { $sum: { $cond: [{ $eq: ["$currency", "USDT"] }, { $multiply: ["$amount", "$usdtRate"] }, "$amount"] } } } },
+    { $set: { uzsAmount: uzsAmount(legacyUsdRate) } },
+    { $group: {
+      _id: { kind: "$kind", method: "$method" },
+      total: { $sum: "$uzsAmount" },
+      missingRates: { $sum: { $cond: [{ $eq: ["$uzsAmount", null] }, 1, 0] } },
+    } },
   ]).toArray();
 
-  const zero = () => ({ UZS: BigInt(0), USD: BigInt(0), USDT: BigInt(0) });
-  const result = { cash: { income: zero(), expense: zero() }, transfer: { income: zero(), expense: zero() } };
-  for (const { _id, total } of totals) result[_id.method][_id.kind][_id.currency] = BigInt(total.toString());
+  const empty = () => ({ income: { total: BigInt(0), missingRates: 0 }, expense: { total: BigInt(0), missingRates: 0 } });
+  const result = { cash: empty(), transfer: empty() };
+  for (const { _id, total, missingRates } of totals) {
+    result[_id.method][_id.kind] = { total: BigInt(total.toString().replace(/\.0+$/, "")), missingRates };
+  }
   return result;
 }
