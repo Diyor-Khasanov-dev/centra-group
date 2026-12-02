@@ -1,5 +1,5 @@
 import { getSession } from "@/lib/session";
-import { canViewSupply, invoiceMaxBytes, invoiceTypes } from "@/lib/supply";
+import { canViewSupply, invoiceTypes } from "@/lib/supply";
 import { supplyExpenses, visibleSupply } from "@/lib/supply-data";
 import { fetchInvoice } from "@/lib/supply-invoices";
 import { isWarehouseId } from "@/lib/warehouse";
@@ -21,11 +21,8 @@ export async function GET(_request: Request, { params }: RouteContext<"/api/supp
 
   try {
     const image = await fetchInvoice(invoice.key);
-    if (!image.ok || !image.body || Number(image.headers.get("content-length")) > invoiceMaxBytes) {
-      await image.body?.cancel();
-      return new Response(null, { status: 502, headers: privateHeaders });
-    }
-    return new Response(image.body, {
+    if (!image) return new Response(null, { status: 404, headers: privateHeaders });
+    return new Response(image, {
       headers: { ...privateHeaders, "Content-Type": invoice.type, "Cross-Origin-Resource-Policy": "same-origin" },
     });
   } catch {
