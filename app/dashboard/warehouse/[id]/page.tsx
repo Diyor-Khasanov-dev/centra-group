@@ -39,7 +39,7 @@ export default async function ProductPage({ params, searchParams }: PageProps<"/
   const removing = selection?.startsWith("delete-");
   const current = product.movements.find((movement) => movement.id === (removing ? selection?.slice(7) : selection));
   const deletingProduct = selection === "remove" && product.movements.length === 0;
-  if (selection && selection !== "new" && selection !== "product" && !current && !deletingProduct) redirect(closeUrl);
+  if (selection && selection !== "new" && selection !== "product" && (!current || current.supplyId) && !deletingProduct) redirect(closeUrl);
   const details = { _id: id, name: product.name, unit, threshold: product.threshold, revision: product.revision };
   const movement = current && { id: current.id, kind: current.kind, quantity: current.quantity };
   const approvalTarget: ApprovalTarget | null = deletingProduct || selection === "product"
@@ -81,9 +81,9 @@ export default async function ProductPage({ params, searchParams }: PageProps<"/
               <tbody role="rowgroup">
                 {visible.map((item) => (
                   <tr key={item.id} role="row">
-                    <th scope="row" role="rowheader">{canEdit ? <Link id={`movement-${item.id}`} href={productUrl(id, item.id, page)} scroll={false} className="worker-name-link">
+                    <th scope="row" role="rowheader">{canEdit && !item.supplyId ? <Link id={`movement-${item.id}`} href={productUrl(id, item.id, page)} scroll={false} className="worker-name-link">
                       <span className="worker-name">{t[item.kind]}</span><ChevronRight size={15} aria-hidden="true" />
-                    </Link> : t[item.kind]}</th>
+                    </Link> : t[item.kind]} {item.supplyId && <small className="field-help">{t.supply}</small>}</th>
                     <td role="cell"><span className="record-mobile-label" aria-hidden="true">{t.date}</span>{date.format(item.createdAt)}</td>
                     <td role="cell"><span className="record-mobile-label" aria-hidden="true">{t.quantity}</span>{item.kind === "receipt" ? "+" : "−"}{quantity(item.quantity)}</td>
                   </tr>

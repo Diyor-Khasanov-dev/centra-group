@@ -21,6 +21,7 @@ export type Movement = {
   day: string;
   createdAt: Date;
   createdBy: string;
+  supplyId?: string;
 };
 
 export type Product = {
@@ -62,4 +63,9 @@ export function inventoryQuantity(movements: Movement[]) {
     if (quantity < 0) return null;
   }
   return quantity;
+}
+
+export function productName(value: string) {
+  const name = value.trim().replace(/\s+/gu, " ");
+  return name && name.length <= 120 ? { name, nameKey: name.normalize("NFKC").toLowerCase() } : null;
 }

@@ -1,14 +1,15 @@
 "use server";
 
-import { randomUUID } from "node:crypto";
+import { recordActivity } from "@/lib/activity";
 import { approvedMutation } from "@/lib/approval-data";
 import { MongoServerError } from "mongodb";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { parseQuantity, units, unitScale } from "@/lib/quantity";
+import { parseQuantity, units } from "@/lib/quantity";
 import type { MessageKey } from "@/lib/messages";
 import { ensureProductIndex, requireWarehouseman, warehouseProducts } from "@/lib/warehouse-data";
-import { inventoryQuantity, isWarehouseId, movementKinds, productUrl, warehousePath } from "@/lib/warehouse";
+import { appendStock, stockTransaction } from "@/lib/stock-write";
+import { inventoryQuantity, isWarehouseId, movementKinds, productName, productUrl, warehousePath } from "@/lib/warehouse";
 import { employmentToday } from "@/lib/workers";
 
 type State = { error?: MessageKey };
@@ -51,6 +52,7 @@ export async function saveProduct(_previous: State, form: FormData): Promise<Sta
       { scope: "product", id: target._id, revision: target.revision, operation: "edit" }, async (dbSession) => {
         const { matchedCount } = await warehouseProducts().updateOne(target, { $set: changes, $inc: { revision: 1 } }, { session: dbSession });
         if (!matchedCount) return "warehouseChanged";
+        await recordActivity(account, { area: "warehouse", change: "activityEdited", title: name.name, productId: target._id }, dbSession);
       });
     if (error) return { error };
   } catch (error) {
@@ -71,8 +73,9 @@ export async function deleteProduct(_previous: State, form: FormData): Promise<S
   try {
     const error = await approvedMutation(account._id,
       { scope: "product", id: target._id, revision: target.revision, operation: "delete" }, async (dbSession) => {
-        const result = await warehouseProducts().deleteOne({ ...target, movements: { $size: 0 } }, { session: dbSession });
-        if (!result.deletedCount) return "warehouseChanged";
+        const product = await warehouseProducts().findOneAndDelete({ ...target, movements: { $size: 0 } }, { session: dbSession });
+        if (!product) return "warehouseChanged";
+        await recordActivity(account, { area: "warehouse", change: "activityDeleted", title: product.name }, dbSession);
       });
     if (error) return { error };
   } catch (error) {
@@ -82,11 +85,6 @@ export async function deleteProduct(_previous: State, form: FormData): Promise<S
 
   updateViews();
   redirect(warehousePath);
-}
-
-function productName(value: string) {
-  const name = value.trim().replace(/\s+/gu, " ");
-  return name && name.length <= 120 ? { name, nameKey: name.normalize("NFKC").toLowerCase() } : null;
 }
 
 export async function createMovement(_previous: State, form: FormData): Promise<State> {
@@ -104,48 +102,16 @@ export async function createMovement(_previous: State, form: FormData): Promise<
   let productId: string | undefined;
 
   try {
-    await ensureProductIndex();
-    const products = warehouseProducts();
-    // Retry competing receipts/issues against the latest quantity. Each write updates the balance and journal together.
-    for (let attempt = 0; attempt < 5; attempt++) {
-      const product = await products.findOne({ nameKey: name.nameKey }, {
-        projection: { quantity: 1, unit: 1, revision: 1, "movements.id": 1, "movements.kind": 1, "movements.quantity": 1, "movements.createdBy": 1 },
-      });
-      if (!product) {
-        if (kind === "issue") return { error: "unknownStockProduct" };
-        try {
-          const { insertedId } = await products.insertOne({
-            _id: randomUUID(), ...name, unit, threshold: 5 * unitScale(unit), quantity, revision: 0, movements: [movement],
-          });
-          productId = insertedId;
-          break;
-        } catch (error) {
-          if (!(error instanceof MongoServerError) || error.code !== 11000) throw error;
-          continue;
-        }
-      }
-
-      if ((product.unit ?? "pieces") !== unit) return { error: "unitMismatch" };
-      const existing = product.movements.find((entry) => entry.id === movementId);
-      if (existing) {
-        if (existing.kind !== kind || existing.quantity !== quantity || existing.createdBy !== account._id) {
-          return { error: "warehouseChanged" };
-        }
-        productId = product._id;
-        break;
-      }
-      if (product.movements.length >= 10_000) return { error: "movementLimit" };
-      if (kind === "issue" && quantity > product.quantity) return { error: "negativeStock" };
-
-      const result = await products.updateOne({ _id: product._id, revision: product.revision }, {
-        $push: { movements: movement },
-        $inc: { revision: 1, quantity: kind === "receipt" ? quantity : -quantity },
-      });
-      if (result.matchedCount) {
-        productId = product._id;
-        break;
-      }
-    }
+    const result = await stockTransaction(async (dbSession) => {
+      const result = await appendStock(name, unit, movement, dbSession);
+      if ("error" in result) return result;
+      if (result.added) await recordActivity(account, {
+        area: "warehouse", change: "activityCreated", title: result.name, productId: result.productId,
+      }, dbSession);
+      return result;
+    });
+    if ("error" in result) return { error: result.error };
+    productId = result.productId;
   } catch (error) {
     console.error("Stock movement creation failed", error instanceof Error ? error.name : "Unknown error");
     return { error: "saveError" };
@@ -171,7 +137,7 @@ export async function changeMovement(_previous: State, form: FormData): Promise<
     const products = warehouseProducts();
     const product = await products.findOne(target);
     const position = product?.movements.findIndex((entry) => entry.id === movementId) ?? -1;
-    if (!product || position < 0) return { error: "warehouseChanged" };
+    if (!product || position < 0 || product.movements[position].supplyId) return { error: "warehouseChanged" };
 
     const quantity = parseQuantity(text(form, "quantity"), product.unit ?? "pieces");
     if (operation === "update" && quantity === null) return { error: "checkFields" };
@@ -190,6 +156,10 @@ export async function changeMovement(_previous: State, form: FormData): Promise<
         $set: { movements: entries, quantity: onHand }, $inc: { revision: 1 },
       }, { session: dbSession });
       if (!result.matchedCount) return "warehouseChanged";
+      await recordActivity(session, {
+        area: "warehouse", change: operation === "remove" ? "activityDeleted" : "activityEdited",
+        title: product.name, productId: product._id,
+      }, dbSession);
     });
     if (error) return { error };
   } catch (error) {

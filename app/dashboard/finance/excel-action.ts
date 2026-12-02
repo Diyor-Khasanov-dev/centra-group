@@ -3,7 +3,8 @@
 import { createHash, randomUUID } from "node:crypto";
 import { Decimal128, MongoServerError } from "mongodb";
 import { revalidatePath } from "next/cache";
-import { getDatabase, getDatabaseClient } from "@/lib/database";
+import { databaseTransaction, getDatabase } from "@/lib/database";
+import { recordActivity } from "@/lib/activity";
 import { financeEntries, requireAccountant } from "@/lib/finance-data";
 import { excelBytes, readWorkbook } from "@/lib/finance-excel";
 import { financePath } from "@/lib/finance";
@@ -31,13 +32,14 @@ export async function importWorkbook(_previous: ImportState, form: FormData): Pr
   const imports = getDatabase().collection<{ _id: string; importedAt: Date; importedBy: string }>("finance_imports");
   const now = new Date();
   try {
-    await getDatabaseClient().withSession(async (session) => session.withTransaction(async () => {
+    await databaseTransaction(async (session) => {
       await imports.insertOne({ _id: digest, importedAt: now, importedBy: account._id }, { session });
       await financeEntries().insertMany(entries.map((entry) => ({
         ...entry, _id: randomUUID(), amount: Decimal128.fromString(entry.amount), revision: 0,
         createdAt: now, createdBy: account._id, updatedAt: now, updatedBy: account._id,
       })), { session });
-    }));
+      await recordActivity(account, { area: "finance", change: "activityImported", title: "", count: entries.length }, session);
+    });
   } catch (error) {
     if (error instanceof MongoServerError && error.code === 11000) return { error: "excelDuplicate" as const };
     console.error("Finance import failed", error instanceof Error ? error.name : "Unknown error");

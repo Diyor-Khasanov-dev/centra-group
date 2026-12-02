@@ -1,10 +1,10 @@
 "use client";
 
-import { ClipboardCheck, Truck, LayoutDashboard, LogOut, Menu, PanelLeftClose, UserRound, UsersRound, WalletCards, Warehouse, X } from "lucide-react";
+import { Bell, ClipboardCheck, Truck, LayoutDashboard, LogOut, PanelLeftClose, UserRound, UsersRound, WalletCards, Warehouse } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useActionState, useRef, useState } from "react";
+import { useActionState, useState, type CSSProperties } from "react";
 import { WorkerProfile } from "./worker-profile";
 import { ApprovalBadge } from "./approvals/badge";
 import { approvalsPath } from "@/lib/approvals";
@@ -15,6 +15,8 @@ import { canViewFinance, financePath } from "@/lib/finance";
 import { canViewWarehouse, warehousePath } from "@/lib/warehouse";
 import { supplyPath } from "@/lib/supply";
 import type { Role } from "@/lib/workers";
+
+const notificationsPath = "/dashboard/notifications";
 
 const destinations = [
   { href: "/dashboard", label: "dashboard", icon: LayoutDashboard },
@@ -36,44 +38,47 @@ export function DashboardShell({ children, locale, role, fullName, languageSwitc
   const pathname = usePathname();
   const currentDestination = destinations.find(({ href }) =>
     pathname === href || (href !== "/dashboard" && pathname.startsWith(href + "/")));
-  const currentSection = pathname.startsWith("/dashboard/settings") ? t[role === "director" ? "settings" : "profile"] : t[currentDestination?.label ?? "dashboard"];
+  const currentSection = pathname === notificationsPath ? t.notifications
+    : pathname.startsWith("/dashboard/settings") ? t[role === "director" ? "settings" : "profile"]
+      : t[currentDestination?.label ?? "dashboard"];
+  const primary = canViewFinance(role) ? financePath : role === "warehouseman" ? warehousePath : supplyPath;
+  const links = destinations.filter(({ label }) => {
+    if (label === "dashboard") return role !== "director";
+    if (label === "workers" || label === "approvals") return role === "director";
+    if (label === "finance") return canViewFinance(role);
+    if (label === "warehouse") return canViewWarehouse(role);
+    return true;
+  });
+  const sideSlots = links.length === 2 ? [2] : links.length === 3 ? [2, 4] : [1, 2, 4, 5];
+  const secondary = links.filter(({ href }) => href !== primary);
   const [collapsed, setCollapsed] = useState(false);
-  const [mobileOpen, setMobileOpen] = useState(false);
-  const mobileToggle = useRef<HTMLButtonElement>(null);
   const [error, action, signingOut] = useActionState<"signOutError" | "", FormData>(signOut, "");
 
   return (
-    <div className="dashboard-shell" data-collapsed={collapsed} data-mobile-open={mobileOpen}
-      onKeyDown={(event) => {
-        if (event.key === "Escape" && !event.defaultPrevented && mobileOpen) {
-          setMobileOpen(false);
-          mobileToggle.current?.focus();
-        }
-      }}>
+    <div className="dashboard-shell" data-collapsed={collapsed}>
       <a href="#dashboard-content" className="skip-link">{t.skip}</a>
       <header className="dashboard-topbar">
         <div className="topbar-start">
-          <button ref={mobileToggle} className="sidebar-toggle mobile-toggle" type="button"
-            aria-label={mobileOpen ? t.closeMenu : t.openMenu}
-            aria-expanded={mobileOpen} aria-controls="sidebar-menu"
-            onClick={() => setMobileOpen(!mobileOpen)}>
-            {mobileOpen ? <X aria-hidden="true" /> : <Menu aria-hidden="true" />}
-          </button>
           <span className="topbar-section">{currentSection}</span>
         </div>
         <div className="topbar-actions">
           {languageSwitch}
+          {role === "director" && <Link href={notificationsPath} className="topbar-profile topbar-notifications"
+            aria-label={t.notifications} title={t.notifications} aria-current={pathname === notificationsPath ? "page" : undefined}>
+            <Bell size={19} aria-hidden="true" />
+            <ApprovalBadge label={t.activityUnread} endpoint="/api/activity-count" />
+          </Link>}
           {role === "director" ? <Link href="/dashboard/settings" className="topbar-profile" aria-label={t.settings} title={t.settings}
-            aria-current={pathname === "/dashboard/settings" ? "page" : undefined}
-            onClick={() => setMobileOpen(false)}>
+            aria-current={pathname === "/dashboard/settings" ? "page" : undefined}>
             <UserRound size={19} aria-hidden="true" />
           </Link> : <WorkerProfile name={fullName ?? t[role]} label={t.profile} />}
+          <button type="submit" form="dashboard-sign-out" className="topbar-profile mobile-sign-out" disabled={signingOut}
+            title={t.signOut} aria-label={t.signOut}><LogOut size={18} aria-hidden="true" /></button>
         </div>
       </header>
       <aside className="dashboard-sidebar" aria-label={t.sidebar}>
         <div className="sidebar-header">
-          <Link href="/dashboard" aria-label={t.home} className="brand sidebar-brand"
-            onClick={() => setMobileOpen(false)}>
+          <Link href={role === "director" ? financePath : "/dashboard"} aria-label={t.home} className="brand sidebar-brand">
             <Image src="/brand/dargoh-wordmark.svg" className="sidebar-wordmark" alt="" width={145} height={42} />
           </Link>
           <button className="sidebar-toggle desktop-toggle" type="button"
@@ -86,15 +91,10 @@ export function DashboardShell({ children, locale, role, fullName, languageSwitc
         </div>
         <div id="sidebar-menu" className="sidebar-menu">
           <nav className="dashboard-nav" aria-label={t.dashboard}>
-            {destinations.filter(({ label }) => {
-              if (label === "workers" || label === "approvals") return role === "director";
-              if (label === "finance") return canViewFinance(role);
-              if (label === "warehouse") return canViewWarehouse(role);
-              return true;
-            }).map(({ href, label, icon: Icon }) => (
-              <Link key={href} href={href} aria-label={t[label]} title={t[label]}
-                aria-current={currentDestination?.href === href ? "page" : undefined}
-                onClick={() => setMobileOpen(false)}>
+            {links.map(({ href, label, icon: Icon }) => (
+              <Link key={href} href={href} aria-label={t[label]} title={t[label]} data-primary={href === primary}
+                style={{ "--mobile-slot": href === primary ? 3 : sideSlots[secondary.findIndex((link) => link.href === href)] } as CSSProperties}
+                aria-current={currentDestination?.href === href ? "page" : undefined}>
                 <Icon aria-hidden="true" />
                 <span className="sidebar-label">{t[label]}</span>
                 {label === "approvals" && <ApprovalBadge label={t.approvalPending} />}
@@ -102,17 +102,19 @@ export function DashboardShell({ children, locale, role, fullName, languageSwitc
             ))}
           </nav>
           <div className="sidebar-footer">
-            <form action={action}>
+            <form id="dashboard-sign-out" action={action}>
               <button type="submit" disabled={signingOut} title={t.signOut} aria-label={t.signOut}>
                 <LogOut aria-hidden="true" />
                 <span className="sidebar-label">{signingOut ? t.signingOut : t.signOut}</span>
               </button>
-              {error && <p className="sidebar-error" role="alert">{t[error]}</p>}
             </form>
           </div>
         </div>
       </aside>
-      <main id="dashboard-content" className="dashboard-content" tabIndex={-1}>{children}</main>
+      <main id="dashboard-content" className="dashboard-content" tabIndex={-1}>
+        {error && <p className="form-error" role="alert">{t[error]}</p>}
+        {children}
+      </main>
     </div>
   );
 }

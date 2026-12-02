@@ -38,16 +38,21 @@ export function getProducts() {
   }).toArray();
 }
 
+export function sortProducts(products: ProductSummary[], locale: string) {
+  const collator = new Intl.Collator(locale, { numeric: true, sensitivity: "base" });
+  return products.sort((a, b) => collator.compare(a.name, b.name) || a._id.localeCompare(b._id));
+}
+
 type ProductDetails = ProductSummary & {
   revision: number;
-  movements: Array<Pick<Movement, "id" | "kind" | "quantity" | "createdAt">>;
+  movements: Array<Pick<Movement, "id" | "kind" | "quantity" | "createdAt" | "supplyId">>;
 };
 
 export function getProduct(id: string) {
   return warehouseProducts().findOne<ProductDetails>({ _id: id }, {
     projection: {
       name: 1, unit: 1, revision: 1, threshold: 1, quantity: 1,
-      "movements.id": 1, "movements.kind": 1, "movements.quantity": 1, "movements.createdAt": 1,
+      "movements.id": 1, "movements.kind": 1, "movements.quantity": 1, "movements.createdAt": 1, "movements.supplyId": 1,
     },
   });
 }
