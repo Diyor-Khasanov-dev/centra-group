@@ -101,9 +101,9 @@ export async function findFinance(id: string) {
   return entry ? toEntry(entry) : null;
 }
 
-export async function financeTotals() {
+export async function financeTotals(bounds: { start: string; end: string } | null) {
   const totals = await financeEntries().aggregate<{ _id: { kind: EntryKind; method: PaymentMethod; currency: Currency }; total: Decimal128 }>([
-    { $match: financeVisible },
+    { $match: { ...financeVisible, ...(bounds ? { date: { $gte: bounds.start, $lt: bounds.end } } : {}) } },
     { $group: { _id: { kind: "$kind", method: "$method", currency: { $ifNull: ["$currency", "UZS"] } }, total: { $sum: "$amount" } } },
   ]).toArray();
 

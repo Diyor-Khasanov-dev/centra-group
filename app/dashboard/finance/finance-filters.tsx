@@ -17,6 +17,7 @@ export function FinanceFilters({ locale, query }: { locale: Locale; query: Finan
 
   return (
     <Form action={financeUrl()} className="worker-filters finance-filters">
+      <input type="hidden" name="period" value={query.period} />
       <input type="hidden" name="display" value={query.display} />
       <Dropdown name="kind" label={t.entryKind} value={kind} onChange={setKind}
         options={[{ value: "all", label: t.allKinds }, ...entryKinds.map((value) => ({ value, label: t[value] }))]} />
@@ -36,7 +37,7 @@ export function FinanceFilters({ locale, query }: { locale: Locale; query: Finan
       <div className="worker-filter-actions finance-filter-actions">
         <button type="submit" className="button-primary">{t.apply}</button>
         {(query.kind || query.method || query.sort !== "newest" || query.start || query.end) &&
-          <Link className="button-link button-secondary" href={financeUrl({ page: 1, sort: "newest", display: query.display })}>{t.clearFilters}</Link>}
+          <Link className="button-link button-secondary" href={financeUrl({ page: 1, sort: "newest", display: query.display, period: query.period })}>{t.clearFilters}</Link>}
       </div>
     </Form>
   );

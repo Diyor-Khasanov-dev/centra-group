@@ -15,9 +15,9 @@ import type { Role } from "@/lib/workers";
 
 const destinations = [
   { href: "/dashboard", label: "dashboard", icon: LayoutDashboard },
-  { href: "/dashboard/workers", label: "workers", icon: UsersRound },
   { href: financePath, label: "finance", icon: WalletCards },
   { href: warehousePath, label: "warehouse", icon: Warehouse },
+  { href: "/dashboard/workers", label: "workers", icon: UsersRound },
 ] as const;
 
 export function DashboardShell({ children, locale, role, fullName, languageSwitch }: {
@@ -87,7 +87,7 @@ export function DashboardShell({ children, locale, role, fullName, languageSwitc
               if (label === "warehouse") return canViewWarehouse(role);
               return true;
             }).map(({ href, label, icon: Icon }) => (
-              <Link key={href} href={label === "warehouse" && role !== "warehouseman" ? warehouseOverviewPath : href} aria-label={t[label]} title={t[label]}
+              <Link key={href} href={label === "warehouse" && role === "director" ? warehouseOverviewPath : href} aria-label={t[label]} title={t[label]}
                 aria-current={currentDestination?.href === href ? "page" : undefined}
                 onClick={() => setMobileOpen(false)}>
                 <Icon aria-hidden="true" />

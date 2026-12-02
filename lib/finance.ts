@@ -6,24 +6,28 @@ export const rateScale = 10000;
 
 export const entryKinds = ["income", "expense"] as const;
 export const paymentMethods = ["cash", "transfer"] as const;
+export const financePeriods = ["all", "daily", "weekly", "monthly"] as const;
+export type FinancePeriod = typeof financePeriods[number];
+
 export const financeSorts = ["newest", "oldest", "largest", "smallest", "name"] as const;
 export type EntryKind = typeof entryKinds[number];
 export type PaymentMethod = typeof paymentMethods[number];
 export type FinanceSort = typeof financeSorts[number];
 
-export type FinanceQuery = { page: number; sort: FinanceSort; kind?: EntryKind; method?: PaymentMethod; display: Currency; start?: string; end?: string };
+export type FinanceQuery = { page: number; sort: FinanceSort; kind?: EntryKind; method?: PaymentMethod; display: Currency; period: FinancePeriod; start?: string; end?: string };
 
 export function canViewFinance(role: Role) {
   return role === "director" || role === "accountant";
 }
 
-export function parseFinanceQuery(values: { page?: unknown; sort?: unknown; kind?: unknown; method?: unknown; display?: unknown; start?: unknown; end?: unknown }): FinanceQuery {
+export function parseFinanceQuery(values: { page?: unknown; sort?: unknown; kind?: unknown; method?: unknown; display?: unknown; period?: unknown; start?: unknown; end?: unknown }): FinanceQuery {
   return {
     page: typeof values.page === "string" && /^\d{1,5}$/.test(values.page) ? Math.max(1, Number(values.page)) : 1,
     sort: financeSorts.find((value) => value === values.sort) ?? "newest",
     kind: entryKinds.find((value) => value === values.kind),
     method: paymentMethods.find((value) => value === values.method),
     display: values.display === "USD" ? "USD" : "UZS",
+    period: financePeriods.find((period) => period === values.period) ?? "all",
     start: typeof values.start === "string" && isEmploymentDate(values.start) ? values.start : undefined,
     end: typeof values.end === "string" && isEmploymentDate(values.end) ? values.end : undefined,
   };
@@ -37,11 +41,30 @@ export function financeUrl(query?: FinanceQuery, entry?: string) {
   if (query && query.sort !== "newest") params.set("sort", query.sort);
   if (query?.kind) params.set("kind", query.kind);
   if (query?.method) params.set("method", query.method);
+  if (query && query.period !== "all") params.set("period", query.period);
   if (query?.display === "USD") params.set("display", query.display);
   if (query?.start) params.set("start", query.start);
   if (query?.end) params.set("end", query.end);
   if (entry) params.set("entry", entry);
   return params.size ? `${financePath}?${params}` : financePath;
+}
+
+export function financePeriodBounds(period: FinancePeriod, today: string) {
+  if (period === "all") return null;
+
+  // The ISO date is the local Tashkent day. UTC here is used only for calendar arithmetic.
+  const start = new Date(`${today}T00:00:00Z`);
+  if (period === "weekly") start.setUTCDate(start.getUTCDate() - ((start.getUTCDay() + 6) % 7));
+  if (period === "monthly") start.setUTCDate(1);
+
+  const end = new Date(start);
+  if (period === "monthly") {
+    end.setUTCMonth(end.getUTCMonth() + 1);
+  } else {
+    end.setUTCDate(end.getUTCDate() + (period === "weekly" ? 7 : 1));
+  }
+
+  return { start: start.toISOString().slice(0, 10), end: end.toISOString().slice(0, 10) };
 }
 
 export function parseAmount(value: string) {

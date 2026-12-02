@@ -5,7 +5,7 @@ import { RouteDialog } from "@/app/ui/route-dialog";
 import { getLocale } from "@/lib/locale";
 import { messages } from "@/lib/messages";
 import { getProducts, requireWarehouseAccess } from "@/lib/warehouse-data";
-import { productUrl, stockStatus, warehouseOverviewPath, warehousePath, warehouseViews } from "@/lib/warehouse";
+import { canViewWarehouseOverview, productUrl, stockStatus, warehouseOverviewPath, warehousePath, warehouseViews } from "@/lib/warehouse";
 import { ProductForm } from "./forms";
 
 export async function generateMetadata() {
@@ -20,7 +20,8 @@ export default async function WarehousePage({ searchParams }: PageProps<"/dashbo
   const numberLocale = locale === "ru" ? "ru-RU" : "uz-Latn-UZ";
   const collator = new Intl.Collator(numberLocale, { numeric: true, sensitivity: "base" });
   const number = new Intl.NumberFormat(numberLocale);
-  const view = warehouseViews.find((item) => item === params.view) ?? null;
+  const canSeeOverview = canViewWarehouseOverview(session.role);
+  const view = canSeeOverview ? warehouseViews.find((item) => item === params.view) ?? null : null;
   const url = view ? `${warehousePath}?view=${view}` : warehousePath;
   const visible = products.filter((product) => view === "lowStock" || view === "outOfStock"
     ? stockStatus(product) === view : true);
@@ -37,7 +38,7 @@ export default async function WarehousePage({ searchParams }: PageProps<"/dashbo
         </div>
         <div className="finance-toolbar">
           {view && <Link href={warehousePath} className="button-link button-secondary">{t.warehouse}</Link>}
-          <Link href={warehouseOverviewPath} className="button-link button-secondary">{t.warehouseOverview}</Link>
+          {canSeeOverview && <Link href={warehouseOverviewPath} className="button-link button-secondary">{t.warehouseOverview}</Link>}
           {canEdit && <Link id="product-new" href={`${url}${view ? "&" : "?"}item=new`} scroll={false} className="button-link button-primary">
             <Plus size={17} aria-hidden="true" /> {t.addProduct}
           </Link>}
