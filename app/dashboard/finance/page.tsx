@@ -5,14 +5,14 @@ import { redirect } from "next/navigation";
 import { ApprovalGate } from "../approvals/approval-gate";
 import { approvalStatus } from "@/lib/approval-data";
 import { RouteDialog } from "@/app/ui/route-dialog";
-import { financeTotals, findFinance, getFinanceRate, listFinance, requireFinance } from "@/lib/finance-data";
-import { convertTotals, financePeriodBounds, financePeriods, financeUrl, parseFinanceQuery, paymentMethods, rateField, type Currency } from "@/lib/finance";
+import { financeTotals, findFinance, getLegacyUsdRate, listFinance, requireFinance } from "@/lib/finance-data";
+import { financePeriodBounds, financePeriods, financeUrl, parseFinanceQuery, paymentMethods, rateField, type Currency } from "@/lib/finance";
 import { getLocale } from "@/lib/locale";
 import { messages } from "@/lib/messages";
 import { employmentToday } from "@/lib/workers";
-import { EntryDelete, EntryForm, RateForm } from "./entry-form";
+import { EntryDelete, EntryForm } from "./entry-form";
 import { ExcelImport } from "./excel-tools";
-import { FinanceFilters, ReportCurrency } from "./finance-filters";
+import { FinanceFilters } from "./finance-filters";
 
 const pageSize = 25;
 
@@ -31,15 +31,14 @@ export default async function FinancePage({ searchParams }: PageProps<"/dashboar
   const numberLocale = locale === "uz" ? "uz-Latn-UZ" : "ru-RU";
   const selection = canEdit && typeof params.entry === "string" ? params.entry : null;
   const closeUrl = financeUrl(query);
-  const rateRecord = await getFinanceRate();
-  const rate = rateRecord?.rate ?? null;
+  const legacyUsdRate = await getLegacyUsdRate();
   const importOpen = selection === "import";
   const [entries, totals, entry] = await Promise.all([
-    listFinance(query, pageSize, locale, rate),
-    financeTotals(bounds),
-    selection && /^[0-9a-f-]{36}$/.test(selection) ? findFinance(selection) : null,
+    listFinance(query, pageSize, locale, legacyUsdRate),
+    financeTotals(bounds, legacyUsdRate),
+    selection && /^[0-9a-f-]{36}$/.test(selection) ? findFinance(selection, legacyUsdRate) : null,
   ]);
-  if (selection && selection !== "new" && selection !== "rate" && !importOpen && !entry) redirect(closeUrl);
+  if (selection && selection !== "new" && !importOpen && !entry) redirect(closeUrl);
   const editTarget = entry ? { scope: "finance" as const, id: entry._id, revision: entry.revision, operation: "edit" as const } : null;
   const deleteTarget = editTarget && { ...editTarget, operation: "delete" as const };
   const [editApproval, deleteApproval] = await Promise.all([
@@ -53,17 +52,16 @@ export default async function FinancePage({ searchParams }: PageProps<"/dashboar
   const periodLabel = bounds && dateFormat.formatRange(new Date(bounds.start), new Date(new Date(bounds.end).valueOf() - 86_400_000));
   const formatters = {
     UZS: new Intl.NumberFormat(numberLocale, { style: "currency", currency: "UZS", minimumFractionDigits: 2, maximumFractionDigits: 2 }),
-    USDT: new Intl.NumberFormat(numberLocale, { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
     USD: new Intl.NumberFormat(numberLocale, { style: "currency", currency: "USD", minimumFractionDigits: 2, maximumFractionDigits: 2 }),
   };
-  function money(minor: bigint | null, currency: Currency = query.display) {
+  function money(minor: bigint | null, currency: Currency = "UZS") {
     if (minor === null) return "—";
     const hundred = BigInt(100);
     const whole = minor / hundred;
     const remainder = minor % hundred;
     return formatters[currency].formatToParts(whole === BigInt(0) && minor < BigInt(0) ? -0 : whole)
       .map((part) => part.type === "fraction" ? (remainder < BigInt(0) ? -remainder : remainder).toString().padStart(2, "0") : part.value)
-      .join("") + (currency === "USDT" ? " USDT" : "");
+      .join("");
   }
   const summaries = [
     { key: "income", icon: ArrowDownLeft },
@@ -71,12 +69,20 @@ export default async function FinancePage({ searchParams }: PageProps<"/dashboar
     { key: "balance", icon: WalletCards },
   ] as const;
   function summary(key: typeof summaries[number]["key"], methods: readonly typeof paymentMethods[number][]) {
-    const sum = (currency: Currency) => methods.reduce((total, method) => {
-      const parts = totals[method];
-      return total + (key === "balance" ? parts.income[currency] - parts.expense[currency] : parts[key][currency]);
-    }, BigInt(0));
-    return money(convertTotals(sum("UZS"), sum("USD"), query.display, rate, sum("USDT")));
+    let total = BigInt(0);
+    for (const method of methods) {
+      const { income, expense } = totals[method];
+      if (key === "balance") {
+        if (income.missingRates || expense.missingRates) return "—";
+        total += income.total - expense.total;
+      } else {
+        if (totals[method][key].missingRates) return "—";
+        total += totals[method][key].total;
+      }
+    }
+    return money(total);
   }
+  const hasUnratedEntries = Object.values(totals).some(({ income, expense }) => income.missingRates || expense.missingRates);
 
   return (
     <section aria-labelledby="finance-heading">
@@ -99,16 +105,8 @@ export default async function FinancePage({ searchParams }: PageProps<"/dashboar
       </header>
       <section className="finance-summary" aria-labelledby="finance-summary-heading">
         <div className="finance-summary-header">
-          <div>
-            <h2 id="finance-summary-heading">{query.period === "all" ? t.financeTotals : t.financePeriodTotals}</h2>
-            {periodLabel && <p className="field-help">{periodLabel}</p>}
-          </div>
-          <div className="finance-toolbar">
-            {canEdit ? <Link id="finance-trigger-rate" href={financeUrl(query, "rate")} scroll={false} className="button-link button-secondary">
-              {rate === null ? t.editRate : `1 USD = ${rateField(rate)} UZS`}
-            </Link> : rate !== null && <span className="finance-read-rate">1 USD = {rateField(rate)} UZS</span>}
-            <ReportCurrency locale={locale} query={query} />
-          </div>
+          <h2 id="finance-summary-heading">{query.period === "all" ? t.financeTotals : t.financePeriodTotals} · UZS</h2>
+          {periodLabel && <p className="field-help">{periodLabel}</p>}
         </div>
         <nav className="finance-periods" aria-label={t.financePeriod}>
           {financePeriods.map((period) => (
@@ -118,7 +116,7 @@ export default async function FinancePage({ searchParams }: PageProps<"/dashboar
             </Link>
           ))}
         </nav>
-        <p className="finance-rate-note field-help">{rate === null ? t.noRate : t.rateHint}</p>
+        {hasUnratedEntries && <p className="finance-rate-note field-help">{t.financeMissingRates}</p>}
         <div className="finance-cards">
           {summaries.map(({ key, icon: Icon }) => (
             <div key={key} className="finance-card" data-summary={key}>
@@ -137,8 +135,6 @@ export default async function FinancePage({ searchParams }: PageProps<"/dashboar
         <h2 id="finance-entries-heading" className="finance-section-title">{t.filterEntries}</h2>
         <FinanceFilters key={financeUrl({ ...query, page: 1, period: "all" })} query={query} locale={locale} />
         {query.start && query.end && query.start > query.end && <p className="form-error" role="alert">{t.invalidDateRange}</p>}
-        {rate === null && (query.sort === "largest" || query.sort === "smallest") &&
-          <p className="finance-rate-note field-help">{t.rateSortHint}</p>}
         <h2 className="finance-section-title">{t.operationHistory}</h2>
         {entries.length ? (
           <div className="records-table-wrap" role="region" aria-label={t.entries} tabIndex={0}>
@@ -162,7 +158,9 @@ export default async function FinancePage({ searchParams }: PageProps<"/dashboar
                     <td role="cell" className="finance-amount" data-kind={item.kind}>
                       <span className="record-mobile-label" aria-hidden="true">{t.amount}</span>
                       <span>{item.kind === "income" ? "+" : "−"}{money(BigInt(item.amount), item.currency)}</span>
-                      {item.usdtRate && item.currency === "USDT" ? <small className="field-help finance-entry-rate">1 USDT = {rateField(item.usdtRate)} UZS</small> : null}
+                      {item.currency === "USD" && <small className="field-help finance-entry-rate">
+                        {item.usdRate ? `1 USD = ${rateField(item.usdRate)} UZS` : t.financeRateMissing}
+                      </small>}
                     </td>
                   </tr>
                 ))}
@@ -178,12 +176,6 @@ export default async function FinancePage({ searchParams }: PageProps<"/dashboar
           </nav>
         )}
       </section>
-      {selection === "rate" && (
-        <RouteDialog title={t.exchangeRate} closeLabel={t.close} closeUrl={closeUrl} queryParam="entry"
-          triggerId="finance-trigger-rate" fallbackTriggerId="finance-trigger-new">
-          <RateForm locale={locale} query={query} closeUrl={closeUrl} current={rateRecord ? { rate: rateRecord.rate, revision: rateRecord.revision } : null} />
-        </RouteDialog>
-      )}
       {importOpen && (
         <RouteDialog title={t.excelImport} closeLabel={t.close} closeUrl={closeUrl} queryParam="entry"
           triggerId="finance-trigger-import" fallbackTriggerId="finance-trigger-new">

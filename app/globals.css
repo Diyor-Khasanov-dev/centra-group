@@ -761,7 +761,6 @@ button:disabled { cursor: wait; opacity: .75; }
 .finance-summary-header { justify-content: space-between; margin-bottom: .55rem; }
 .finance-summary-header h2 { margin: 0; }
 .finance-rate-note { margin: 0 0 .75rem; }
-.finance-summary-header .button-link { min-height: 2.5rem; }
 .finance-filters { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .finance-date-filters { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-column: 1 / -1; gap: .45rem .65rem; }
 .finance-date-filters input { min-height: 2.75rem; font-weight: 400; }
@@ -824,7 +823,6 @@ button:disabled { cursor: wait; opacity: .75; }
   color: var(--ink);
   box-shadow: 0 .5rem 1.5rem rgb(37 42 52 / 15%);
 }
-.finance-read-rate { padding: .4rem .6rem; color: var(--muted); font-size: .875rem; }
 
 .finance-periods {
   display: inline-flex;
