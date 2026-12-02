@@ -5,6 +5,7 @@ import { approvedMutation } from "@/lib/approval-data";
 import { MongoServerError } from "mongodb";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { parseQuantity, units, unitScale } from "@/lib/quantity";
 import type { MessageKey } from "@/lib/messages";
 import { ensureProductIndex, requireWarehouseman, warehouseProducts } from "@/lib/warehouse-data";
 import { inventoryQuantity, isWarehouseId, movementKinds, productUrl, warehousePath } from "@/lib/warehouse";
@@ -38,12 +39,14 @@ export async function saveProduct(_previous: State, form: FormData): Promise<Sta
   const account = await requireWarehouseman();
   const target = productTarget(form);
   const name = productName(text(form, "name"));
-  const threshold = fieldInt(text(form, "threshold"), 0, 1_000_000);
-  if (!target || !name || threshold === null) return { error: "checkFields" };
-
-  const changes = { ...name, threshold };
+  if (!target || !name) return { error: "checkFields" };
   try {
     await ensureProductIndex();
+    const product = await warehouseProducts().findOne(target, { projection: { unit: 1 } });
+    if (!product) return { error: "warehouseChanged" };
+    const threshold = parseQuantity(text(form, "threshold"), product.unit ?? "pieces", true);
+    if (threshold === null) return { error: "checkFields" };
+    const changes = { ...name, threshold };
     const error = await approvedMutation(account._id,
       { scope: "product", id: target._id, revision: target.revision, operation: "edit" }, async (dbSession) => {
         const { matchedCount } = await warehouseProducts().updateOne(target, { $set: changes, $inc: { revision: 1 } }, { session: dbSession });
@@ -91,8 +94,9 @@ export async function createMovement(_previous: State, form: FormData): Promise<
   const movementId = text(form, "movementId");
   const name = productName(text(form, "name"));
   const kind = movementKinds.find((value) => value === form.get("kind"));
-  const quantity = fieldInt(text(form, "quantity"), 1, 1_000_000);
-  if (!isWarehouseId(movementId) || !name || !kind || quantity === null) return { error: "checkFields" };
+  const unit = units.find((value) => value === form.get("unit"));
+  const quantity = unit ? parseQuantity(text(form, "quantity"), unit) : null;
+  if (!isWarehouseId(movementId) || !name || !kind || !unit || quantity === null) return { error: "checkFields" };
 
   const movement = {
     id: movementId, kind, quantity, day: employmentToday(), createdAt: new Date(), createdBy: account._id,
@@ -105,13 +109,13 @@ export async function createMovement(_previous: State, form: FormData): Promise<
     // Retry competing receipts/issues against the latest quantity. Each write updates the balance and journal together.
     for (let attempt = 0; attempt < 5; attempt++) {
       const product = await products.findOne({ nameKey: name.nameKey }, {
-        projection: { quantity: 1, revision: 1, "movements.id": 1, "movements.kind": 1, "movements.quantity": 1, "movements.createdBy": 1 },
+        projection: { quantity: 1, unit: 1, revision: 1, "movements.id": 1, "movements.kind": 1, "movements.quantity": 1, "movements.createdBy": 1 },
       });
       if (!product) {
         if (kind === "issue") return { error: "unknownStockProduct" };
         try {
           const { insertedId } = await products.insertOne({
-            _id: randomUUID(), ...name, threshold: 5, quantity, revision: 0, movements: [movement],
+            _id: randomUUID(), ...name, unit, threshold: 5 * unitScale(unit), quantity, revision: 0, movements: [movement],
           });
           productId = insertedId;
           break;
@@ -121,6 +125,7 @@ export async function createMovement(_previous: State, form: FormData): Promise<
         }
       }
 
+      if ((product.unit ?? "pieces") !== unit) return { error: "unitMismatch" };
       const existing = product.movements.find((entry) => entry.id === movementId);
       if (existing) {
         if (existing.kind !== kind || existing.quantity !== quantity || existing.createdBy !== account._id) {
@@ -160,8 +165,7 @@ export async function changeMovement(_previous: State, form: FormData): Promise<
     return { error: "checkFields" };
   }
   const kind = movementKinds.find((value) => value === form.get("kind"));
-  const quantity = fieldInt(text(form, "quantity"), 1, 1_000_000);
-  if (operation === "update" && (!kind || quantity === null)) return { error: "checkFields" };
+  if (operation === "update" && !kind) return { error: "checkFields" };
 
   try {
     const products = warehouseProducts();
@@ -169,6 +173,8 @@ export async function changeMovement(_previous: State, form: FormData): Promise<
     const position = product?.movements.findIndex((entry) => entry.id === movementId) ?? -1;
     if (!product || position < 0) return { error: "warehouseChanged" };
 
+    const quantity = parseQuantity(text(form, "quantity"), product.unit ?? "pieces");
+    if (operation === "update" && quantity === null) return { error: "checkFields" };
     const entries = product.movements;
     if (operation === "remove") entries.splice(position, 1);
     else if (kind && quantity !== null) entries[position] = { ...entries[position], kind, quantity };

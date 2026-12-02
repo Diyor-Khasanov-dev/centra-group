@@ -1,6 +1,6 @@
 export const approvalsPath = "/dashboard/approvals";
 export type ApprovalTarget = {
-  scope: "finance" | "product" | "movement";
+  scope: "finance" | "supply" | "product" | "movement";
   id: string;
   productId?: string;
   revision: number;

@@ -33,12 +33,18 @@ The application needs read and write access to `finance_entries`, `finance_setti
 
 ## Warehouse
 
-Directors and accountants can view the warehouse table, stock quantities, and movement history. Only warehousemen can view the chart dashboard and record receipts or issues. Use **Add operation** and type the product name. The first receipt for a new name creates its stock record. An issue requires an existing product with enough stock. Products have a configurable low-stock threshold. Movements use whole units. Changes that would make stock negative at any point are rejected, and product cards can be deleted once their movement history is empty.
+Directors and accountants can view the warehouse table, stock quantities, and movement history. Only warehousemen can view the chart dashboard and record receipts or issues. Use **Add operation** and type the product name. The first receipt for a new name creates its stock record. An issue requires an existing product with enough stock. Products have a configurable low-stock threshold and one unit of measurement. Choose kg, liters, or pieces when recording an operation. Kg and liters support three decimal places, while pieces are whole numbers. Existing products without a unit are treated as pieces. Changes that would make stock negative at any point are rejected, and product cards can be deleted once their movement history is empty.
 
 The dashboard shows total products, low stock, and out-of-stock products, with drill-downs for each. The movement chart shows the last seven days in Tashkent time. Older price and category fields can remain in MongoDB for existing records and are excluded from warehouse views. The app needs read and write access to `warehouse_products` and permission to create its unique product-name index. Each product supports up to 10,000 movements.
 
 ## Operation approvals
 
-Accountants and warehousemen can create records within their roles. Editing or deleting a finance entry, warehouse product, or stock movement requires director approval for the requester, record, revision, and specific action. The director sees pending requests in the sidebar and can approve or reject them. Reopen the record or refresh its approval status to use the approval.
+Accountants, warehousemen, and suppliers can create records within their roles. Editing or deleting a finance entry, warehouse product, stock movement, or supplier expense requires director approval for the requester, record, revision, and specific action. The director sees pending requests in the sidebar and can approve or reject them. Reopen the record or refresh its approval status to use the approval.
 
 Approved changes and approval consumption commit in one MongoDB transaction. Deploy with Atlas, a replica set, or a sharded cluster, and grant the application read and write access to `operation_approvals`.
+
+## Supply
+
+Suppliers can record purchase expenses and assign an active warehouseman as the recipient. The assigned warehouseman can verify receipt. Directors and accountants have read-only access. Supplier edits and deletions require director approval, and editing a verified expense requires the recipient to verify it again.
+
+Amounts are recorded in UZS. The expense total is the quantity multiplied by unit price and rounded to the nearest tiyin. Verification updates the supplier expense status. Warehouse stock and Finance entries are tracked separately. The app needs read and write access to `supply_expenses` and `supply_sequences`.

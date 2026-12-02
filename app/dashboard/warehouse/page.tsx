@@ -3,6 +3,7 @@ import { ChevronRight, PackageOpen, Plus } from "lucide-react";
 import Link from "next/link";
 import { RouteDialog } from "@/app/ui/route-dialog";
 import { getLocale } from "@/lib/locale";
+import { formatQuantity } from "@/lib/quantity";
 import { messages } from "@/lib/messages";
 import { getProducts, requireWarehouseAccess } from "@/lib/warehouse-data";
 import { canViewWarehouseOverview, productUrl, stockStatus, warehouseOverviewPath, warehousePath, warehouseViews } from "@/lib/warehouse";
@@ -19,7 +20,6 @@ export default async function WarehousePage({ searchParams }: PageProps<"/dashbo
   const t = messages[locale];
   const numberLocale = locale === "ru" ? "ru-RU" : "uz-Latn-UZ";
   const collator = new Intl.Collator(numberLocale, { numeric: true, sensitivity: "base" });
-  const number = new Intl.NumberFormat(numberLocale);
   const canSeeOverview = canViewWarehouseOverview(session.role);
   const view = canSeeOverview ? warehouseViews.find((item) => item === params.view) ?? null : null;
   const url = view ? `${warehousePath}?view=${view}` : warehousePath;
@@ -56,8 +56,8 @@ export default async function WarehousePage({ searchParams }: PageProps<"/dashbo
                     <th scope="row" role="rowheader"><Link href={productUrl(product._id)} className="worker-name-link">
                       <span className="worker-name">{product.name}</span><ChevronRight size={15} aria-hidden="true" />
                     </Link></th>
-                    <td role="cell"><span className="record-mobile-label" aria-hidden="true">{t.onHand}</span>{number.format(product.quantity)}</td>
-                    <td role="cell"><span className="record-mobile-label" aria-hidden="true">{t.lowThreshold}</span>{number.format(product.threshold)}</td>
+                    <td role="cell"><span className="record-mobile-label" aria-hidden="true">{t.onHand}</span>{formatQuantity(product.quantity, product.unit ?? "pieces", numberLocale)} {t[product.unit ?? "pieces"]}</td>
+                    <td role="cell"><span className="record-mobile-label" aria-hidden="true">{t.lowThreshold}</span>{formatQuantity(product.threshold, product.unit ?? "pieces", numberLocale)} {t[product.unit ?? "pieces"]}</td>
                     <td role="cell"><span className="record-mobile-label" aria-hidden="true">{t.status}</span><span className="worker-status" data-status={status}>{t[status]}</span></td>
                   </tr>
                 );

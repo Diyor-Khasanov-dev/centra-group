@@ -1,0 +1,121 @@
+import { randomUUID } from "node:crypto";
+import { ChevronRight, Plus, Truck } from "lucide-react";
+import Link from "next/link";
+import { redirect } from "next/navigation";
+import { ApprovalGate } from "../approvals/approval-gate";
+import { RouteDialog } from "@/app/ui/route-dialog";
+import { approvalStatus } from "@/lib/approval-data";
+import { authCollections } from "@/lib/database";
+import { getLocale } from "@/lib/locale";
+import { messages } from "@/lib/messages";
+import { formatQuantity, unitScale } from "@/lib/quantity";
+import { availableWarehousemen, requireSupplyAccess, supplyExpenses } from "@/lib/supply-data";
+import { supplyMoney, supplyTotal, supplyUrl } from "@/lib/supply";
+import { isWarehouseId } from "@/lib/warehouse";
+import { employmentToday } from "@/lib/workers";
+import { SupplyDelete, SupplyForm, SupplyVerify } from "./form";
+
+const pageSize = 25;
+
+export async function generateMetadata() {
+  return { title: messages[await getLocale()].supply };
+}
+
+export default async function SupplyPage({ searchParams }: PageProps<"/dashboard/supply">) {
+  const actor = await requireSupplyAccess();
+  const [locale, params] = await Promise.all([getLocale(), searchParams]);
+  const t = messages[locale];
+  const canEdit = actor.role === "supplier";
+  const canVerify = actor.role === "warehouseman";
+  const selection = canEdit && typeof params.operation === "string" ? params.operation : undefined;
+  const page = typeof params.page === "string" && /^\d{1,5}$/.test(params.page) ? Math.max(1, Number(params.page)) : 1;
+  const filter = { deletedAt: { $exists: false }, ...(canEdit ? { supplierId: actor._id } : canVerify ? { recipientId: actor._id } : {}) };
+  const records = supplyExpenses();
+  const [entries, selected] = await Promise.all([
+    records.find(filter).sort({ date: -1, number: -1 }).skip((page - 1) * pageSize).limit(pageSize + 1).toArray(),
+    selection && isWarehouseId(selection) ? records.findOne({ _id: selection, ...filter }) : null,
+  ]);
+  const closeUrl = supplyUrl(page);
+  if (selection && selection !== "new" && !selected) redirect(closeUrl);
+  const editTarget = selected ? { scope: "supply" as const, id: selected._id, revision: selected.revision, operation: "edit" as const } : null;
+  const deleteTarget = editTarget && { ...editTarget, operation: "delete" as const };
+  const [editApproval, deleteApproval, warehousemen] = await Promise.all([
+    editTarget ? approvalStatus(actor._id, editTarget) : undefined,
+    deleteTarget ? approvalStatus(actor._id, deleteTarget) : undefined,
+    selection === "new" || selected ? authCollections().accounts.find(availableWarehousemen(), {
+      projection: { fullName: 1 },
+    }).sort({ fullName: 1, _id: 1 }).toArray() : [],
+  ]);
+  const recipients = warehousemen.flatMap(({ _id, fullName }) =>
+    fullName ? [{ value: _id, label: fullName }] : []);
+  const numberLocale = locale === "ru" ? "ru-RU" : "uz-Latn-UZ";
+  const dateFormat = new Intl.DateTimeFormat(numberLocale, { dateStyle: "medium", timeZone: "UTC" });
+  const labels = [t.supplyNumber, t.date, t.purchaseProduct, t.quantity, t.unitPrice, t.supplyTotal, t.supplyFrom, t.supplyRecipient, t.status];
+
+  return (
+    <section aria-labelledby="supply-heading">
+      <header className="dashboard-heading workers-heading">
+        <div><h1 id="supply-heading">{t.supply}</h1><p className="intro">{t.supplyDescription}</p></div>
+        {canEdit && <Link id="supply-new" href={supplyUrl(page, "new")} scroll={false} className="button-link button-primary">
+          <Plus size={17} aria-hidden="true" /> {t.supplyAdd}
+        </Link>}
+      </header>
+      {entries.length ? (
+        <div className="records-table-wrap" role="region" aria-label={t.supply} tabIndex={0}>
+          <table className="records-table supply-table" role="table">
+            <thead role="rowgroup"><tr role="row">{labels.map((label) => <th key={label} scope="col" role="columnheader">{label}</th>)}</tr></thead>
+            <tbody role="rowgroup">{entries.slice(0, pageSize).map((entry) => {
+              const status = entry.verifiedAt ? "verified" : "unverified";
+              const values = [
+                dateFormat.format(new Date(entry.date)), entry.product,
+                `${formatQuantity(entry.quantity, entry.unit, numberLocale)} ${t[entry.unit]}`,
+                supplyMoney(BigInt(entry.price), numberLocale),
+                supplyMoney(supplyTotal(entry.quantity, unitScale(entry.unit), entry.price), numberLocale),
+                entry.from, entry.recipientName,
+              ];
+              return (
+                <tr key={entry._id} role="row">
+                  <th scope="row" role="rowheader">{canEdit ? (
+                    <Link id={`supply-${entry._id}`} href={supplyUrl(page, entry._id)} scroll={false} className="worker-name-link">
+                      <span className="worker-name">#{entry.number}</span><ChevronRight size={15} aria-hidden="true" />
+                    </Link>
+                  ) : `#${entry.number}`}</th>
+                  {values.map((value, index) => <td key={index} role="cell">
+                    <span className="record-mobile-label" aria-hidden="true">{labels[index + 1]}</span>{value}
+                  </td>)}
+                  <td role="cell">
+                    <span className="record-mobile-label" aria-hidden="true">{t.status}</span>
+                    <span className="worker-status" data-status={status}>{t[status]}</span>
+                    {canVerify && !entry.verifiedAt && <SupplyVerify key={entry.revision} id={entry._id} revision={entry.revision} page={page} locale={locale} />}
+                  </td>
+                </tr>
+              );
+            })}</tbody>
+          </table>
+        </div>
+      ) : <div className="workers-empty"><span className="workers-empty-icon"><Truck aria-hidden="true" /></span><p>{t.emptySupply}</p></div>}
+      {(page > 1 || entries.length > pageSize) && <nav className="records-pagination" aria-label={t.page}>
+        {page > 1 && <Link href={supplyUrl(page - 1)} className="button-link button-secondary">{t.previous}</Link>}
+        <span>{t.page} {page}</span>
+        {entries.length > pageSize && <Link href={supplyUrl(page + 1)} className="button-link button-secondary">{t.next}</Link>}
+      </nav>}
+      {selection && (
+        <RouteDialog key={selection} title={selected ? t.supplyEdit : t.supplyAdd} closeLabel={t.close} closeUrl={closeUrl}
+          queryParam="operation" triggerId={`supply-${selection}`} fallbackTriggerId="supply-new">
+          {selected && editTarget && deleteTarget ? <>
+            <ApprovalGate key={`edit-${selected.revision}`} status={editApproval} target={editTarget} locale={locale}>
+              <SupplyForm id={selected._id} entry={{
+                _id: selected._id, number: selected.number, date: selected.date, product: selected.product,
+                quantity: selected.quantity, unit: selected.unit, price: selected.price, from: selected.from,
+                recipientId: selected.recipientId, recipientName: selected.recipientName, revision: selected.revision,
+              }} locale={locale} today={employmentToday()} page={page} recipients={recipients} />
+            </ApprovalGate>
+            <ApprovalGate key={`delete-${selected.revision}`} status={deleteApproval} target={deleteTarget} locale={locale}>
+              <SupplyDelete id={selected._id} revision={selected.revision} page={page} locale={locale} />
+            </ApprovalGate>
+          </> : <SupplyForm id={randomUUID()} locale={locale} today={employmentToday()} page={page} recipients={recipients} />}
+        </RouteDialog>
+      )}
+    </section>
+  );
+}

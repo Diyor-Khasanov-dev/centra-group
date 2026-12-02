@@ -7,22 +7,31 @@ import { requireAccountant, financeEntries, financeVisible } from "@/lib/finance
 import { financePath } from "@/lib/finance";
 import type { MessageKey } from "@/lib/messages";
 import { requireWarehouseman, warehouseProducts } from "@/lib/warehouse-data";
+import { quantityField } from "@/lib/quantity";
 import { isWarehouseId, warehousePath } from "@/lib/warehouse";
+import { requireSupplier, supplyExpenses } from "@/lib/supply-data";
+import { supplyPath } from "@/lib/supply";
 import { requireDirector } from "@/lib/worker-data";
 
 type RequestState = { error?: MessageKey; submitted?: boolean };
 
 export async function requestApproval(target: ApprovalTarget): Promise<RequestState> {
-  if (!target || !["finance", "product", "movement"].includes(target.scope) ||
+  if (!target || !["finance", "supply", "product", "movement"].includes(target.scope) ||
     !["edit", "delete"].includes(target.operation) || !isWarehouseId(target.id) ||
     !Number.isSafeInteger(target.revision) || target.revision < 0) return { error: "checkFields" };
 
-  const account = target.scope === "finance" ? await requireAccountant() : await requireWarehouseman();
+  const account = target.scope === "finance" ? await requireAccountant()
+    : target.scope === "supply" ? await requireSupplier() : await requireWarehouseman();
   try {
     let title: string | undefined;
     if (target.scope === "finance") {
       const entry = await financeEntries().findOne({ _id: target.id, revision: target.revision, ...financeVisible }, { projection: { name: 1 } });
       title = entry?.name;
+    } else if (target.scope === "supply") {
+      const expense = await supplyExpenses().findOne({
+        _id: target.id, revision: target.revision, supplierId: account._id, deletedAt: { $exists: false },
+      }, { projection: { number: 1, product: 1 } });
+      title = expense ? `#${expense.number} · ${expense.product}` : undefined;
     } else {
       const id = target.scope === "product" ? target.id : target.productId;
       if (!id || !isWarehouseId(id)) return { error: "checkFields" };
@@ -30,9 +39,9 @@ export async function requestApproval(target: ApprovalTarget): Promise<RequestSt
         _id: id, revision: target.revision,
         ...(target.scope === "movement" ? { "movements.id": target.id } : {}),
         ...(target.scope === "product" && target.operation === "delete" ? { movements: { $size: 0 } } : {}),
-      }, { projection: { name: 1, ...(target.scope === "movement" ? { movements: { $elemMatch: { id: target.id } } } : {}) } });
+      }, { projection: { name: 1, unit: 1, ...(target.scope === "movement" ? { movements: { $elemMatch: { id: target.id } } } : {}) } });
       const movement = product?.movements?.[0];
-      title = product ? (movement ? `${product.name} · ${movement.day} · ${movement.quantity}` : product.name) : undefined;
+      title = product ? (movement ? `${product.name} · ${movement.day} · ${quantityField(movement.quantity, product.unit)}` : product.name) : undefined;
     }
     if (!title) return { error: "approvalStale" };
 
@@ -49,7 +58,7 @@ export async function requestApproval(target: ApprovalTarget): Promise<RequestSt
     return { error: "saveError" };
   }
   revalidatePath(approvalsPath);
-  revalidatePath(target.scope === "finance" ? financePath : warehousePath, "layout");
+  revalidatePath(target.scope === "finance" ? financePath : target.scope === "supply" ? supplyPath : warehousePath, "layout");
   return { submitted: true };
 }
 
