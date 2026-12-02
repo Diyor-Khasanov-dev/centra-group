@@ -1,5 +1,6 @@
 "use server";
 
+import { randomUUID } from "node:crypto";
 import { approvedMutation } from "@/lib/approval-data";
 import { MongoServerError } from "mongodb";
 import { revalidatePath } from "next/cache";
@@ -35,30 +36,20 @@ function updateViews() {
 
 export async function saveProduct(_previous: State, form: FormData): Promise<State> {
   const account = await requireWarehouseman();
-  const id = text(form, "id");
-  const name = text(form, "name").trim().replace(/\s+/gu, " ");
+  const target = productTarget(form);
+  const name = productName(text(form, "name"));
   const threshold = fieldInt(text(form, "threshold"), 0, 1_000_000);
-  const editing = form.has("revision");
-  const target = editing ? productTarget(form) : null;
-  if (!isWarehouseId(id) || (editing && !target) || !name || name.length > 120 ||
-      threshold === null) return { error: "checkFields" };
+  if (!target || !name || threshold === null) return { error: "checkFields" };
 
-  const changes = { name, nameKey: name.normalize("NFKC").toLowerCase(), threshold };
+  const changes = { ...name, threshold };
   try {
     await ensureProductIndex();
-    const products = warehouseProducts();
-    if (target) {
-      const error = await approvedMutation(account._id, { scope: "product", id, revision: target.revision, operation: "edit" }, async (dbSession) => {
-        const { matchedCount } = await products.updateOne(target, { $set: changes, $inc: { revision: 1 } }, { session: dbSession });
+    const error = await approvedMutation(account._id,
+      { scope: "product", id: target._id, revision: target.revision, operation: "edit" }, async (dbSession) => {
+        const { matchedCount } = await warehouseProducts().updateOne(target, { $set: changes, $inc: { revision: 1 } }, { session: dbSession });
         if (!matchedCount) return "warehouseChanged";
       });
-      if (error) return { error };
-    } else {
-      const result = await products.updateOne({ _id: id }, {
-        $setOnInsert: { ...changes, revision: 0, quantity: 0, movements: [] },
-      }, { upsert: true });
-      if (result.matchedCount && !await products.findOne({ _id: id, ...changes })) return { error: "warehouseChanged" };
-    }
+    if (error) return { error };
   } catch (error) {
     if (error instanceof MongoServerError && error.code === 11000) return { error: "duplicateProduct" };
     console.error("Product save failed", error instanceof Error ? error.name : "Unknown error");
@@ -66,7 +57,7 @@ export async function saveProduct(_previous: State, form: FormData): Promise<Sta
   }
 
   updateViews();
-  redirect(productUrl(id));
+  redirect(productUrl(target._id));
 }
 
 export async function deleteProduct(_previous: State, form: FormData): Promise<State> {
@@ -90,64 +81,117 @@ export async function deleteProduct(_previous: State, form: FormData): Promise<S
   redirect(warehousePath);
 }
 
+function productName(value: string) {
+  const name = value.trim().replace(/\s+/gu, " ");
+  return name && name.length <= 120 ? { name, nameKey: name.normalize("NFKC").toLowerCase() } : null;
+}
+
+export async function createMovement(_previous: State, form: FormData): Promise<State> {
+  const account = await requireWarehouseman();
+  const movementId = text(form, "movementId");
+  const name = productName(text(form, "name"));
+  const kind = movementKinds.find((value) => value === form.get("kind"));
+  const quantity = fieldInt(text(form, "quantity"), 1, 1_000_000);
+  if (!isWarehouseId(movementId) || !name || !kind || quantity === null) return { error: "checkFields" };
+
+  const movement = {
+    id: movementId, kind, quantity, day: employmentToday(), createdAt: new Date(), createdBy: account._id,
+  };
+  let productId: string | undefined;
+
+  try {
+    await ensureProductIndex();
+    const products = warehouseProducts();
+    // Retry competing receipts/issues against the latest quantity. Each write updates the balance and journal together.
+    for (let attempt = 0; attempt < 5; attempt++) {
+      const product = await products.findOne({ nameKey: name.nameKey }, {
+        projection: { quantity: 1, revision: 1, "movements.id": 1, "movements.kind": 1, "movements.quantity": 1, "movements.createdBy": 1 },
+      });
+      if (!product) {
+        if (kind === "issue") return { error: "unknownStockProduct" };
+        try {
+          const { insertedId } = await products.insertOne({
+            _id: randomUUID(), ...name, threshold: 5, quantity, revision: 0, movements: [movement],
+          });
+          productId = insertedId;
+          break;
+        } catch (error) {
+          if (!(error instanceof MongoServerError) || error.code !== 11000) throw error;
+          continue;
+        }
+      }
+
+      const existing = product.movements.find((entry) => entry.id === movementId);
+      if (existing) {
+        if (existing.kind !== kind || existing.quantity !== quantity || existing.createdBy !== account._id) {
+          return { error: "warehouseChanged" };
+        }
+        productId = product._id;
+        break;
+      }
+      if (product.movements.length >= 10_000) return { error: "movementLimit" };
+      if (kind === "issue" && quantity > product.quantity) return { error: "negativeStock" };
+
+      const result = await products.updateOne({ _id: product._id, revision: product.revision }, {
+        $push: { movements: movement },
+        $inc: { revision: 1, quantity: kind === "receipt" ? quantity : -quantity },
+      });
+      if (result.matchedCount) {
+        productId = product._id;
+        break;
+      }
+    }
+  } catch (error) {
+    console.error("Stock movement creation failed", error instanceof Error ? error.name : "Unknown error");
+    return { error: "saveError" };
+  }
+
+  if (!productId) return { error: "warehouseChanged" };
+  updateViews();
+  redirect(productUrl(productId));
+}
+
 export async function changeMovement(_previous: State, form: FormData): Promise<State> {
   const session = await requireWarehouseman();
   const target = productTarget(form);
   const movementId = text(form, "movementId");
   const operation = text(form, "operation");
-  if (!target || !isWarehouseId(movementId) || !["create", "update", "remove"].includes(operation)) {
+  if (!target || !isWarehouseId(movementId) || (operation !== "update" && operation !== "remove")) {
     return { error: "checkFields" };
   }
   const kind = movementKinds.find((value) => value === form.get("kind"));
   const quantity = fieldInt(text(form, "quantity"), 1, 1_000_000);
-  if (operation !== "remove" && (!kind || quantity === null)) return { error: "checkFields" };
+  if (operation === "update" && (!kind || quantity === null)) return { error: "checkFields" };
 
   try {
     const products = warehouseProducts();
-    const product = await products.findOne({ _id: target._id });
-    if (!product) return { error: "warehouseChanged" };
+    const product = await products.findOne(target);
+    const position = product?.movements.findIndex((entry) => entry.id === movementId) ?? -1;
+    if (!product || position < 0) return { error: "warehouseChanged" };
+
     const entries = product.movements;
-    const position = entries.findIndex((entry) => entry.id === movementId);
-    if (operation === "create" && position !== -1) {
-      const existing = entries[position];
-      if (existing.kind !== kind || existing.quantity !== quantity ||
-          existing.createdBy !== session._id) return { error: "warehouseChanged" };
-    } else {
-      if (product.revision !== target.revision || (operation !== "create" && position < 0)) return { error: "warehouseChanged" };
-      if (operation === "remove") {
-        entries.splice(position, 1);
-      } else if (kind && quantity !== null) {
-        const changes = { kind, quantity };
-        if (operation === "create") {
-          if (entries.length >= 10_000) return { error: "movementLimit" };
-          entries.push({ id: movementId, ...changes, day: employmentToday(), createdAt: new Date(), createdBy: session._id });
-        } else {
-          entries[position] = { ...entries[position], ...changes };
-        }
-      }
-      const onHand = inventoryQuantity(entries);
-      if (onHand === null) return { error: "negativeStock" };
-      const update = { $set: { movements: entries, quantity: onHand }, $inc: { revision: 1 } };
-      if (operation === "create") {
-        const result = await products.updateOne(target, update);
-        if (!result.matchedCount) return { error: "warehouseChanged" };
-      } else {
-        const error = await approvedMutation(session._id, {
-          scope: "movement", id: movementId, productId: target._id, revision: target.revision,
-          operation: operation === "remove" ? "delete" : "edit",
-        }, async (dbSession) => {
-          const result = await products.updateOne(target, update, { session: dbSession });
-          if (!result.matchedCount) return "warehouseChanged";
-        });
-        if (error) return { error };
-      }
-    }
+    if (operation === "remove") entries.splice(position, 1);
+    else if (kind && quantity !== null) entries[position] = { ...entries[position], kind, quantity };
+
+    const onHand = inventoryQuantity(entries);
+    if (onHand === null) return { error: "negativeStock" };
+
+    const error = await approvedMutation(session._id, {
+      scope: "movement", id: movementId, productId: target._id, revision: target.revision,
+      operation: operation === "remove" ? "delete" : "edit",
+    }, async (dbSession) => {
+      const result = await products.updateOne(target, {
+        $set: { movements: entries, quantity: onHand }, $inc: { revision: 1 },
+      }, { session: dbSession });
+      if (!result.matchedCount) return "warehouseChanged";
+    });
+    if (error) return { error };
   } catch (error) {
-    console.error("Stock movement save failed", error instanceof Error ? error.name : "Unknown error");
+    console.error("Stock movement update failed", error instanceof Error ? error.name : "Unknown error");
     return { error: "saveError" };
   }
 
   updateViews();
   const page = fieldInt(text(form, "page"), 1, 1000) ?? 1;
-  redirect(productUrl(target._id, undefined, operation === "create" ? 1 : page));
+  redirect(productUrl(target._id, undefined, page));
 }

@@ -6,7 +6,7 @@ import { getLocale } from "@/lib/locale";
 import { messages } from "@/lib/messages";
 import { getProducts, requireWarehouseAccess } from "@/lib/warehouse-data";
 import { canViewWarehouseOverview, productUrl, stockStatus, warehouseOverviewPath, warehousePath, warehouseViews } from "@/lib/warehouse";
-import { ProductForm } from "./forms";
+import { MovementForm } from "./forms";
 
 export async function generateMetadata() {
   return { title: messages[await getLocale()].warehouse };
@@ -39,8 +39,8 @@ export default async function WarehousePage({ searchParams }: PageProps<"/dashbo
         <div className="finance-toolbar">
           {view && <Link href={warehousePath} className="button-link button-secondary">{t.warehouse}</Link>}
           {canSeeOverview && <Link href={warehouseOverviewPath} className="button-link button-secondary">{t.warehouseOverview}</Link>}
-          {canEdit && <Link id="product-new" href={`${url}${view ? "&" : "?"}item=new`} scroll={false} className="button-link button-primary">
-            <Plus size={17} aria-hidden="true" /> {t.addProduct}
+          {canEdit && <Link id="movement-create" href={`${url}${view ? "&" : "?"}operation=new`} scroll={false} className="button-link button-primary">
+            <Plus size={17} aria-hidden="true" /> {t.addMovement}
           </Link>}
         </div>
       </header>
@@ -66,9 +66,9 @@ export default async function WarehousePage({ searchParams }: PageProps<"/dashbo
           </table>
         </div>
       ) : <div className="workers-empty"><span className="workers-empty-icon"><PackageOpen aria-hidden="true" /></span><p>{view ? t.warehouseNoMatches : t.warehouseEmpty}</p></div>}
-      {canEdit && params.item === "new" && (
-        <RouteDialog title={t.addProduct} closeLabel={t.close} closeUrl={url} queryParam="item" triggerId="product-new" fallbackTriggerId="product-new">
-          <ProductForm id={randomUUID()} locale={locale} closeUrl={url} />
+      {canEdit && (params.operation === "new" || params.item === "new") && (
+        <RouteDialog title={t.addMovement} closeLabel={t.close} closeUrl={url} queryParam="operation" triggerId="movement-create" fallbackTriggerId="movement-create">
+          <MovementForm id={randomUUID()} locale={locale} closeUrl={url} suggestedNames={products.map(({ name }) => name)} />
         </RouteDialog>
       )}
     </section>
