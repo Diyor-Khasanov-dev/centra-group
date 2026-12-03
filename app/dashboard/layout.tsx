@@ -9,7 +9,7 @@ export default async function DashboardLayout({ children }: Readonly<{ children:
   if (!session) redirect("/");
 
   return (
-    <DashboardShell locale={locale} role={session.role} fullName={session.role === "director" ? undefined : session.fullName} languageSwitch={<LanguageSwitch locale={locale} />}>
+    <DashboardShell locale={locale} role={session.role} fullName={session.role === "director" ? undefined : session.fullName} languageSwitch={<LanguageSwitch locale={locale} short />}>
       {children}
     </DashboardShell>
   );

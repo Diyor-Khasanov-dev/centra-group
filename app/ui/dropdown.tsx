@@ -6,7 +6,7 @@ import { Check, ChevronDown, ChevronUp } from "lucide-react";
 type Option = { value: string; label: string; lang?: string; icon?: React.ReactNode };
 
 export function Dropdown({
-  id, name, label, value, options, onChange, placeholder, required, disabled, compact = false,
+  id, name, label, value, options, onChange, placeholder, required, disabled, compact = false, triggerText,
 }: {
   id?: string;
   name?: string;
@@ -18,12 +18,13 @@ export function Dropdown({
   required?: boolean;
   disabled?: boolean;
   compact?: boolean;
+  triggerText?: string;
 }) {
   return (
     <Select.Root name={name} value={value} onValueChange={onChange} required={required} disabled={disabled}>
       <Select.Trigger id={id} aria-label={label} className="dropdown-trigger" data-compact={compact}>
         {options.find((option) => option.value === value)?.icon}
-        <span className="dropdown-value"><Select.Value placeholder={placeholder} /></span>
+        <span className="dropdown-value"><Select.Value placeholder={placeholder}>{triggerText}</Select.Value></span>
         <Select.Icon asChild><ChevronDown className="dropdown-chevron" size={16} aria-hidden="true" /></Select.Icon>
       </Select.Trigger>
       <Select.Content className="dropdown-content" position="popper" sideOffset={6}
