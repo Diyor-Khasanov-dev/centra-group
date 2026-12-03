@@ -6,7 +6,7 @@ import { ApprovalGate } from "../approvals/approval-gate";
 import { approvalStatus } from "@/lib/approval-data";
 import { RouteDialog } from "@/app/ui/route-dialog";
 import { financeTotals, findFinance, getLegacyUsdRate, listFinance, requireFinance } from "@/lib/finance-data";
-import { financePeriodBounds, financePeriods, financeUrl, parseFinanceQuery, paymentMethods, rateField, type Currency } from "@/lib/finance";
+import { financePeriodBounds, financePeriods, financeUrl, parseFinanceQuery, paymentMethods, rateField, financeMoney, financeSummary } from "@/lib/finance";
 import { getLocale } from "@/lib/locale";
 import { messages } from "@/lib/messages";
 import { employmentToday } from "@/lib/workers";
@@ -50,38 +50,12 @@ export default async function FinancePage({ searchParams }: PageProps<"/dashboar
 
   const dateFormat = new Intl.DateTimeFormat(numberLocale, { dateStyle: "medium", timeZone: "UTC" });
   const periodLabel = bounds && dateFormat.formatRange(new Date(bounds.start), new Date(new Date(bounds.end).valueOf() - 86_400_000));
-  const formatters = {
-    UZS: new Intl.NumberFormat(numberLocale, { style: "currency", currency: "UZS", minimumFractionDigits: 2, maximumFractionDigits: 2 }),
-    USD: new Intl.NumberFormat(numberLocale, { style: "currency", currency: "USD", minimumFractionDigits: 2, maximumFractionDigits: 2 }),
-  };
-  function money(minor: bigint | null, currency: Currency = "UZS") {
-    if (minor === null) return "—";
-    const hundred = BigInt(100);
-    const whole = minor / hundred;
-    const remainder = minor % hundred;
-    return formatters[currency].formatToParts(whole === BigInt(0) && minor < BigInt(0) ? -0 : whole)
-      .map((part) => part.type === "fraction" ? (remainder < BigInt(0) ? -remainder : remainder).toString().padStart(2, "0") : part.value)
-      .join("");
-  }
+  const money = financeMoney(numberLocale);
   const summaries = [
     { key: "income", icon: ArrowDownLeft },
     { key: "expense", icon: ArrowUpRight },
     { key: "balance", icon: WalletCards },
   ] as const;
-  function summary(key: typeof summaries[number]["key"], methods: readonly typeof paymentMethods[number][]) {
-    let total = BigInt(0);
-    for (const method of methods) {
-      const { income, expense } = totals[method];
-      if (key === "balance") {
-        if (income.missingRates || expense.missingRates) return "—";
-        total += income.total - expense.total;
-      } else {
-        if (totals[method][key].missingRates) return "—";
-        total += totals[method][key].total;
-      }
-    }
-    return money(total);
-  }
   const hasUnratedEntries = Object.values(totals).some(({ income, expense }) => income.missingRates || expense.missingRates);
 
   return (
@@ -121,10 +95,10 @@ export default async function FinancePage({ searchParams }: PageProps<"/dashboar
           {summaries.map(({ key, icon: Icon }) => (
             <div key={key} className="finance-card" data-summary={key}>
               <div className="finance-card-heading"><Icon size={19} aria-hidden="true" /><h3>{t[key]}</h3></div>
-              <p className="finance-total">{summary(key, paymentMethods)}</p>
+              <p className="finance-total">{money(financeSummary(totals, key, paymentMethods))}</p>
               <dl>
                 {paymentMethods.map((method) => (
-                  <div key={method}><dt>{t[method]}</dt><dd>{summary(key, [method])}</dd></div>
+                  <div key={method}><dt>{t[method]}</dt><dd>{money(financeSummary(totals, key, [method]))}</dd></div>
                 ))}
               </dl>
             </div>

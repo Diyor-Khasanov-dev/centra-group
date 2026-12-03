@@ -1,5 +1,10 @@
 export const messages = {
   ru: {
+    accountantOverview: "Рабочий стол бухгалтера", supplierOverview: "Рабочий стол снабженца",
+    monthlyOverview: "Итоги за месяц", monthlyNet: "Чистый итог", recentFinance: "Последние операции", quickActions: "Быстрые действия",
+    warehouseWorkbook: "Скачать остатки склада", supplyOverviewStatus: "Статусы ваших поставок",
+    allSupplies: "Всего поставок", waitingForReceipt: "Ожидают приёмки", recentSupplies: "Последние поставки",
+
     unit: "Единица измерения", kg: "кг", liter: "л", pieces: "шт.",
     unitMismatch: "Выберите единицу измерения, в которой этот товар уже учитывается.",
     supply: "Поставки", supplyDescription: "Расходы на закупку и подтверждение получателем.",
@@ -105,6 +110,11 @@ export const messages = {
     unavailable: "Страница недоступна", goHome: "На главную", retry: "Повторить",
   },
   uz: {
+    accountantOverview: "Buxgalter ish stoli", supplierOverview: "Ta’minotchi ish stoli",
+    monthlyOverview: "Oylik natijalar", monthlyNet: "Sof natija", recentFinance: "So‘nggi operatsiyalar", quickActions: "Tezkor amallar",
+    warehouseWorkbook: "Ombor qoldig‘ini yuklab olish", supplyOverviewStatus: "Yetkazmalaringiz holati",
+    allSupplies: "Jami yetkazmalar", waitingForReceipt: "Qabul kutilmoqda", recentSupplies: "So‘nggi yetkazmalar",
+
     unit: "O‘lchov birligi", kg: "kg", liter: "litr", pieces: "dona",
     unitMismatch: "Bu mahsulot hisoblanadigan o‘lchov birligini tanlang.",
     supply: "Ta’minot", supplyDescription: "Xarid chiqimlari va qabul qiluvchining tasdig‘i.",

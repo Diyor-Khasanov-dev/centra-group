@@ -1,3 +1,4 @@
+import { AccountantOverview, SupplierOverview } from "./role-overviews";
 import { WarehouseOverview } from "./warehouse/overview";
 import { financePath } from "@/lib/finance";
 import { redirect } from "next/navigation";
@@ -13,13 +14,7 @@ export default async function Dashboard() {
   const [session, locale] = await Promise.all([getSession(), getLocale()]);
   if (!session) redirect("/");
   if (session.role === "director") redirect(financePath);
-  const t = messages[locale];
   if (session.role === "warehouseman") return <WarehouseOverview locale={locale} />;
-
-  return (
-    <div className="dashboard-heading dashboard-welcome">
-      <h1>{`${t.hello}, ${session.fullName ?? t[session.role]}.`}</h1>
-      <p className="intro">{t[session.role]}</p>
-    </div>
-  );
+  if (session.role === "supplier") return <SupplierOverview locale={locale} actor={{ _id: session._id, role: session.role, fullName: session.fullName }} />;
+  return <AccountantOverview locale={locale} name={session.fullName ?? messages[locale].accountant} />;
 }
