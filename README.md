@@ -37,13 +37,13 @@ npm run seed:director
 npm run dev
 ```
 
-Sign in as `director` at http://localhost:3000. Remove `DIRECTOR_PASSWORD` from `.env.local` after seeding. Rerunning the seed with a different password invalidates the director’s sessions and preserves their username. Worker accounts are provisioned separately from the current UI. Use an isolated fixture database for development and leave real settings in ignored environment files or the deployment secret store.
+Sign in as `director` at http://localhost:3000. Remove `DIRECTOR_PASSWORD` from `.env.local` after seeding. Rerunning the seed with a different password invalidates the director’s sessions and preserves their username. Create worker accounts from **Workers** in the director portal. The directory also supports password resets, employment dates, access blocking, and account deletion. Use an isolated fixture database for development and leave real settings in ignored environment files or the deployment secret store.
 
 ## Roles and workflows
 
 | Role | Landing page and access |
 | --- | --- |
-| Director | Finance, read-only operational views and staff directory, approval decisions, activity notifications, and personal settings. |
+| Director | Finance, read-only operational views, staff account management, approval decisions, activity notifications, and personal settings. |
 | Accountant | Monthly finance summary and recent entries. Records finance operations, imports and exports the ledger, views supply and stock, and exports the warehouse workbook. |
 | Warehouseman | Stock overview and movements. Records receipts and issues and confirms assigned supplies. |
 | Supplier | Receipt confirmation counts and recent purchases. Creates purchases with invoice images and sees only their own supplies. |
@@ -51,7 +51,7 @@ Sign in as `director` at http://localhost:3000. Remove `DIRECTOR_PASSWORD` from 
 - Finance accepts UZS and USD. USD entries carry their own rates. Reports convert to UZS and use Tashkent calendar periods. A legacy USD entry without a usable rate makes affected totals unavailable. Finance workbooks accept localized or legacy headers and support up to 1,000 rows and 512 KiB on import.
 - Product movements use kilograms, liters, or pieces. A first receipt creates the product. Stock cannot become negative at any point in movement history.
 - A supplier submits a JPEG, PNG, or WebP invoice of up to 4 MB and assigns an active warehouseman. Verification posts one warehouse receipt and creates no Finance entry. Existing products must use the same unit. Approved edits or deletions reverse a linked receipt when stock history permits. Historical verified supplies are never automatically backfilled.
-- Edits and deletions require director approval for the specific worker, operation, record, and revision. A successful mutation consumes its approval. The director’s feed shows committed finance and stock events.
+- Edits and deletions require director approval for the specific worker, operation, record, and revision. A successful mutation consumes its approval. The director manages worker accounts directly. Deleting a worker revokes access and preserves operational records. Reassign pending supplies through the supplier edit and approval flow if their warehouse recipient leaves. The director’s feed shows committed finance and stock events.
 
 ## Developer map and checks
 
