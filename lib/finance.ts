@@ -94,3 +94,36 @@ export function toUzsMinorUnits(amount: bigint, rate: number) {
   const scale = BigInt(rateScale);
   return (amount * BigInt(rate) + scale / BigInt(2)) / scale;
 }
+
+export type FinanceTotals = Record<PaymentMethod, Record<EntryKind, { total: bigint; missingRates: number }>>;
+
+export function financeMoney(numberLocale: string) {
+  const formatters = {
+    UZS: new Intl.NumberFormat(numberLocale, { style: "currency", currency: "UZS", minimumFractionDigits: 2, maximumFractionDigits: 2 }),
+    USD: new Intl.NumberFormat(numberLocale, { style: "currency", currency: "USD", minimumFractionDigits: 2, maximumFractionDigits: 2 }),
+  };
+  return function money(minor: bigint | null, currency: Currency = "UZS") {
+    if (minor === null) return "—";
+    const hundred = BigInt(100);
+    const whole = minor / hundred;
+    const remainder = minor % hundred;
+    return formatters[currency].formatToParts(whole === BigInt(0) && minor < BigInt(0) ? -0 : whole)
+      .map((part) => part.type === "fraction" ? (remainder < BigInt(0) ? -remainder : remainder).toString().padStart(2, "0") : part.value)
+      .join("");
+  };
+}
+
+export function financeSummary(totals: FinanceTotals, key: EntryKind | "balance", methods: readonly PaymentMethod[]) {
+  let total = BigInt(0);
+  for (const method of methods) {
+    const { income, expense } = totals[method];
+    if (key === "balance") {
+      if (income.missingRates || expense.missingRates) return null;
+      total += income.total - expense.total;
+    } else {
+      if (totals[method][key].missingRates) return null;
+      total += totals[method][key].total;
+    }
+  }
+  return total;
+}

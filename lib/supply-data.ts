@@ -47,3 +47,24 @@ export function availableWarehousemen() {
 export async function getRecipient(id: string) {
   return authCollections().accounts.findOne({ _id: id, ...availableWarehousemen() }, { projection: { fullName: 1 } });
 }
+
+export async function supplierOverview(actor: { _id: string; role: "supplier" }) {
+  const [result] = await supplyExpenses().aggregate<{
+    counts: { _id: boolean; count: number }[];
+    recent: Pick<SupplyExpense, "_id" | "number" | "product" | "date" | "recipientName" | "price" | "quantity" | "unit" | "verifiedAt">[];
+  }>([
+    { $match: visibleSupply(actor) },
+    { $facet: {
+      counts: [{ $group: { _id: { $ne: [{ $ifNull: ["$verifiedAt", null] }, null] }, count: { $sum: 1 } } }],
+      recent: [
+        { $sort: { createdAt: -1, number: -1 } }, { $limit: 5 },
+        { $project: { number: 1, product: 1, date: 1, recipientName: 1, price: 1, quantity: 1, unit: 1, verifiedAt: 1 } },
+      ],
+    } },
+  ]).toArray();
+  return {
+    pending: result?.counts.find(({ _id }) => !_id)?.count ?? 0,
+    verified: result?.counts.find(({ _id }) => _id)?.count ?? 0,
+    recent: result?.recent ?? [],
+  };
+}
