@@ -1,13 +1,14 @@
-import { ChevronRight, UsersRound } from "lucide-react";
+import { ChevronRight, Plus, UsersRound } from "lucide-react";
 import Link from "next/link";
 import { getLocale } from "@/lib/locale";
 import { messages } from "@/lib/messages";
 import { findWorker, listWorkers, requireDirector } from "@/lib/worker-data";
-import { parseWorkerQuery, workerListUrl, workerStatus } from "@/lib/workers";
+import { employmentToday, isWorkerId, parseWorkerQuery, workerListUrl, workerStatus } from "@/lib/workers";
 
 import { redirect } from "next/navigation";
 import { WorkerFilters } from "./worker-filters";
 import { RouteDialog } from "@/app/ui/route-dialog";
+import { WorkerAccess, WorkerForm } from "./worker-form";
 
 export async function generateMetadata() {
   return { title: messages[await getLocale()].workers };
@@ -23,12 +24,13 @@ export default async function WorkersPage({ searchParams }: PageProps<"/dashboar
   const { page } = query;
   const filtered = Boolean(query.q || query.role || query.status);
   const selection = typeof params.worker === "string" ? params.worker : null;
+  const adding = selection === "new";
   const [workers, worker] = await Promise.all([
     listWorkers(query, pageSize),
-    selection && /^[0-9a-f-]{36}$/.test(selection) ? findWorker(selection) : null,
+    selection && isWorkerId(selection) ? findWorker(selection) : null,
   ]);
   const closeUrl = workerListUrl(query);
-  if (selection && !worker) redirect(closeUrl);
+  if (selection && !adding && !worker) redirect(closeUrl);
 
   const date = new Intl.DateTimeFormat(locale === "uz" ? "uz-Latn-UZ" : "ru-RU", {
     dateStyle: "medium", timeZone: "UTC",
@@ -41,6 +43,9 @@ export default async function WorkersPage({ searchParams }: PageProps<"/dashboar
           <h1 id="workers-heading" tabIndex={-1}>{t.workers}</h1>
           <p className="intro">{t.workersDescription}</p>
         </div>
+        <Link id="worker-trigger-new" href={workerListUrl(query, "new")} scroll={false} className="button-link button-primary">
+          <Plus size={17} aria-hidden="true" /> {t.addWorker}
+        </Link>
       </header>
       {(workers.length > 0 || filtered) && (
         <WorkerFilters key={workerListUrl({ ...query, page: 1 })} locale={locale} query={query} />
@@ -57,14 +62,15 @@ export default async function WorkersPage({ searchParams }: PageProps<"/dashboar
             <tbody role="rowgroup">
               {workers.slice(0, pageSize).map((worker) => {
                 const status = workerStatus(worker);
+                const name = worker.fullName || worker.username || t[worker.role];
                 return (
                   <tr key={worker._id} role="row">
                     <th scope="row" role="rowheader"><Link id={`worker-trigger-${worker._id}`} href={workerListUrl(query, worker._id)} scroll={false} className="worker-name-link">
-                      <span className="worker-initials" aria-hidden="true">{worker.fullName.split(" ").slice(0, 2).map((part) => Array.from(part)[0]).join("").toLocaleUpperCase(locale)}</span>
-                      <span className="worker-name">{worker.fullName}</span><ChevronRight size={15} aria-hidden="true" />
+                      <span className="worker-initials" aria-hidden="true">{name.trim().split(/\s+/u).slice(0, 2).map((part) => Array.from(part)[0]).join("").toLocaleUpperCase(locale)}</span>
+                      <span className="worker-name">{name}</span><ChevronRight size={15} aria-hidden="true" />
                     </Link></th>
                     <td role="cell"><span className="record-mobile-label" aria-hidden="true">{t.role}</span>{t[worker.role]}</td>
-                    <td role="cell"><span className="record-mobile-label" aria-hidden="true">{t.startDate}</span>{date.format(new Date(worker.startDate))}</td>
+                    <td role="cell"><span className="record-mobile-label" aria-hidden="true">{t.startDate}</span>{worker.startDate ? date.format(new Date(worker.startDate)) : "—"}</td>
                     <td role="cell"><span className="record-mobile-label" aria-hidden="true">{t.endDate}</span>{worker.endDate ? date.format(new Date(worker.endDate)) : t.ongoing}</td>
                     <td role="cell"><span className="record-mobile-label" aria-hidden="true">{t.status}</span><span className="worker-status" data-status={status}>{t[status]}</span></td>
                   </tr>
@@ -81,16 +87,16 @@ export default async function WorkersPage({ searchParams }: PageProps<"/dashboar
           {workers.length > pageSize && <Link className="button-link button-secondary" href={workerListUrl({ ...query, page: page + 1 })}>{t.next}</Link>}
         </nav>
       )}
-      {worker && (
-        <RouteDialog key={selection} title={worker.fullName} closeLabel={t.close}
+      {(adding || worker) && (
+        <RouteDialog key={selection} title={worker ? t.editWorker : t.addWorker} closeLabel={t.close}
           closeUrl={closeUrl} fallbackTriggerId="workers-heading" queryParam="worker" triggerId={`worker-trigger-${selection}`}>
-          <dl className="account-summary">
-            {[
-              [t.username, worker.username], [t.role, t[worker.role]], [t.status, t[workerStatus(worker)]],
-              [t.startDate, date.format(new Date(worker.startDate))],
-              [t.endDate, worker.endDate ? date.format(new Date(worker.endDate)) : t.ongoing],
-            ].map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
-          </dl>
+          {worker && <div className="worker-edit-status">
+            <strong>{worker.fullName || worker.username || t[worker.role]}</strong>
+            <span className="worker-status" data-status={workerStatus(worker)}>{t[workerStatus(worker)]}</span>
+          </div>}
+          <WorkerForm key={worker?.revision ?? "new"} locale={locale} worker={worker ?? undefined}
+            today={employmentToday()} query={query} closeUrl={closeUrl} />
+          {worker && <WorkerAccess key={`access-${worker.revision ?? 0}`} locale={locale} worker={worker} query={query} />}
         </RouteDialog>
       )}
     </section>

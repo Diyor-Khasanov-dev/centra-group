@@ -1028,3 +1028,14 @@ button:disabled { cursor: wait; opacity: .75; }
   .overview-metric dd { margin: 0; }
   .overview-row-value { justify-items: start; text-align: start; }
 }
+
+.worker-edit-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: .4rem .75rem;
+  padding: .75rem 1.25rem;
+  border-bottom: 1px solid var(--line-soft);
+  overflow-wrap: anywhere;
+}

@@ -6,6 +6,10 @@ export function isWorkerRole(value: unknown): value is WorkerRole {
   return workerRoles.some((role) => role === value);
 }
 
+export function isWorkerId(value: string) {
+  return /^[A-Za-z0-9_-]{1,128}$/.test(value) && value !== "new" && value !== "director";
+}
+
 export function employmentToday() {
   return new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Tashkent" }).format(new Date());
 }
