@@ -22,12 +22,13 @@ type FinanceRecord = {
   createdBy: string;
   updatedAt: Date;
   updatedBy: string;
+  debtId?: string;
   deletedAt?: Date;
   deletedBy?: string;
 };
 
-export type FinanceEntry = Pick<FinanceRecord, "_id" | "name" | "kind" | "method" | "date" | "revision" | "counterparty"> & { amount: string; currency: Currency; usdRate: number | null };
-const projection = { name: 1, kind: 1, method: 1, amount: 1, currency: 1, counterparty: 1, usdRate: 1, usdtRate: 1, date: 1, revision: 1 } as const;
+export type FinanceEntry = Pick<FinanceRecord, "_id" | "name" | "kind" | "method" | "date" | "revision" | "counterparty" | "debtId"> & { amount: string; currency: Currency; usdRate: number | null };
+const projection = { name: 1, kind: 1, method: 1, amount: 1, currency: 1, counterparty: 1, usdRate: 1, usdtRate: 1, date: 1, revision: 1, debtId: 1 } as const;
 const sortOrders: Record<Exclude<FinanceSort, "largest" | "smallest">, Sort> = {
   newest: { date: -1, _id: -1 },
   oldest: { date: 1, _id: 1 },
@@ -35,6 +36,7 @@ const sortOrders: Record<Exclude<FinanceSort, "largest" | "smallest">, Sort> = {
 };
 
 export const financeVisible = { deletedAt: { $exists: false } } as const;
+export const financeEditable = { ...financeVisible, debtId: { $exists: false } } as const;
 
 export function financeEntries() {
   return getDatabase().collection<FinanceRecord>("finance_entries");
@@ -47,10 +49,10 @@ export async function requireFinance() {
   return session;
 }
 
-function toEntry({ _id, name, kind, method, amount, currency, counterparty, usdRate, usdtRate, date, revision }: FinanceRecord, legacyUsdRate: number | null): FinanceEntry {
+function toEntry({ _id, name, kind, method, amount, currency, counterparty, usdRate, usdtRate, date, revision, debtId }: FinanceRecord, legacyUsdRate: number | null): FinanceEntry {
   const isLegacyUsdt = currency === "USDT";
   return {
-    _id, name, kind, method, counterparty, date, revision,
+    _id, name, kind, method, counterparty, date, revision, debtId,
     amount: isLegacyUsdt && usdtRate ? toUzsMinorUnits(BigInt(amount.toString()), usdtRate).toString() : amount.toString(),
     currency: currency === "USD" ? "USD" : "UZS",
     usdRate: currency === "USD" ? usdRate ?? legacyUsdRate : null,
@@ -133,7 +135,7 @@ export async function financeTotals(bounds: { start: string; end: string } | nul
   ]).toArray();
 
   const empty = () => ({ income: { total: BigInt(0), missingRates: 0 }, expense: { total: BigInt(0), missingRates: 0 } });
-  const result = { cash: empty(), transfer: empty() };
+  const result = { cash: empty(), transfer: empty(), other: empty() };
   for (const { _id, total, missingRates } of totals) {
     result[_id.method][_id.kind] = { total: BigInt(total.toString().replace(/\.0+$/, "")), missingRates };
   }

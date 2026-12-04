@@ -1,0 +1,121 @@
+"use client";
+
+import { startTransition, useActionState, useState, type FormEvent } from "react";
+import Link from "next/link";
+import { Dropdown } from "@/app/ui/dropdown";
+import { debtAmounts, type DebtQuery } from "@/lib/debts";
+import { amountField, financeMoney, parseAmount, paymentMethods } from "@/lib/finance";
+import { messages, type Locale } from "@/lib/messages";
+import { deleteDebt, payDebt, saveDebt } from "./actions";
+
+type Shared = { id: string; query: DebtQuery; locale: Locale; closeUrl: string };
+
+function Fields({ id, query, revision }: { id: string; query: DebtQuery; revision?: number }) {
+  return <>
+    <input type="hidden" name="id" value={id} />
+    <input type="hidden" name="page" value={query.page} />
+    <input type="hidden" name="status" value={query.status ?? ""} />
+    <input type="hidden" name="q" value={query.q} />
+    {revision !== undefined && <input type="hidden" name="revision" value={revision} />}
+  </>;
+}
+
+export function DebtForm({ id, query, locale, closeUrl, today, debt }: Shared & {
+  today: string; debt?: { creditor: string; purpose: string; date: string; amount: string; revision: number };
+}) {
+  const t = messages[locale];
+  const [state, action, pending] = useActionState(saveDebt, {});
+  const [recordId] = useState(id);
+  const [creditor, setCreditor] = useState(debt?.creditor ?? "");
+  const [purpose, setPurpose] = useState(debt?.purpose ?? "");
+  const [date, setDate] = useState(debt?.date ?? today);
+  const [amount, setAmount] = useState(debt ? amountField(debt.amount) : "");
+
+  return (
+    <form action={action} className="account-panel worker-form" aria-busy={pending}>
+      <Fields id={recordId} query={query} revision={debt?.revision} />
+      <div className="setting-row"><label htmlFor="debt-creditor">{t.creditor}</label>
+        <input id="debt-creditor" name="creditor" value={creditor} onChange={(event) => setCreditor(event.target.value)} maxLength={120} required />
+      </div>
+      <div className="setting-row"><label htmlFor="debt-purpose">{t.debtPurpose}</label>
+        <input id="debt-purpose" name="purpose" value={purpose} onChange={(event) => setPurpose(event.target.value)} maxLength={120} required />
+      </div>
+      <div className="setting-row"><label htmlFor="debt-date">{t.date}</label>
+        <input id="debt-date" name="date" type="date" value={date} onChange={(event) => setDate(event.target.value)} required />
+      </div>
+      <div className="setting-row"><label htmlFor="debt-amount">{t.debtAmount} (UZS)</label>
+        <input id="debt-amount" name="amount" inputMode="decimal" value={amount} onChange={(event) => setAmount(event.target.value)} maxLength={15} required />
+      </div>
+      {state.error && <p className="form-error worker-form-error" role="alert">{t[state.error]}</p>}
+      <div className="account-actions">
+        <Link href={closeUrl} replace scroll={false} className="button-link button-secondary">{t.cancel}</Link>
+        <button type="submit" className="button-primary" disabled={pending}>{pending ? t.saving : t.save}</button>
+      </div>
+    </form>
+  );
+}
+
+export function DebtPaymentForm({ id, query, locale, closeUrl, paymentId, today, original, paid }: Shared & {
+  paymentId: string; today: string; original: string; paid: string;
+}) {
+  const t = messages[locale];
+  const [state, action, pending] = useActionState(payDebt, {});
+  const [transactionId] = useState(paymentId);
+  const [date, setDate] = useState(today);
+  const [amount, setAmount] = useState("");
+  const [method, setMethod] = useState<string>("cash");
+  const parsed = parseAmount(amount);
+  const preview = parsed === null ? null : debtAmounts(BigInt(original), BigInt(paid) + parsed);
+  const money = financeMoney(locale === "ru" ? "ru-RU" : "uz-Latn-UZ");
+
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (pending) return;
+    const data = new FormData(event.currentTarget);
+    startTransition(() => action(data));
+  }
+
+  return (
+    <form action={action} onSubmit={submit} className="account-panel worker-form" aria-busy={pending}>
+      <Fields id={id} query={query} />
+      <input type="hidden" name="paymentId" value={transactionId} />
+      <div className="setting-row"><label htmlFor="payment-date">{t.date}</label>
+        <input id="payment-date" name="date" type="date" value={date} onChange={(event) => setDate(event.target.value)} required />
+      </div>
+      <div className="setting-row"><label htmlFor="payment-amount">{t.debtPaymentAmount} (UZS)</label>
+        <input id="payment-amount" name="amount" inputMode="decimal" value={amount} onChange={(event) => setAmount(event.target.value)} maxLength={15} required />
+      </div>
+      <div className="setting-row"><label htmlFor="payment-method">{t.paymentMethod}</label>
+        <Dropdown id="payment-method" name="method" value={method} onChange={setMethod}
+          options={paymentMethods.map((value) => ({ value, label: t[value] }))} />
+      </div>
+      <div className="debt-payment-notice">
+        <p className="field-help">{t.debtPaymentHelp}</p>
+        {preview && <p role="status">{t.debtOutstanding} {money(preview.outstanding)}
+          {preview.overpayment > BigInt(0) && <strong> · {t.debtExcess} {money(preview.overpayment)}</strong>}
+        </p>}
+      </div>
+      {state.error && <p className="form-error worker-form-error" role="alert">{t[state.error]}</p>}
+      <div className="account-actions">
+        <Link href={closeUrl} replace scroll={false} className="button-link button-secondary">{t.cancel}</Link>
+        <button type="submit" className="button-primary" disabled={pending}>{pending ? t.saving : t.payDebt}</button>
+      </div>
+    </form>
+  );
+}
+
+export function DebtDelete({ id, query, locale, closeUrl, revision }: Shared & { revision: number }) {
+  const t = messages[locale];
+  const [state, action, pending] = useActionState(deleteDebt, {});
+  return (
+    <form action={action} className="account-panel worker-access" aria-busy={pending}>
+      <Fields id={id} query={query} revision={revision} />
+      <p className="worker-confirm">{t.confirmDebtDelete}</p>
+      {state.error && <p className="form-error worker-form-error" role="alert">{t[state.error]}</p>}
+      <div className="account-actions">
+        <Link href={closeUrl} replace scroll={false} className="button-link button-secondary">{t.cancel}</Link>
+        <button type="submit" className="button-secondary button-danger" disabled={pending}>{t.deleteDebt}</button>
+      </div>
+    </form>
+  );
+}

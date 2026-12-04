@@ -1064,3 +1064,38 @@ button:disabled { cursor: wait; opacity: .75; }
   .dashboard-topbar:has(.mobile-requests) .topbar-control,
   .dashboard-topbar:has(.mobile-requests) .topbar-profile { width: 2.15rem; height: 2.15rem; }
 }
+
+.mobile-nav-more { display: none; }
+.debt-search { display: flex; flex-wrap: wrap; gap: .55rem; align-items: center; }
+.debt-search .worker-search { flex: 1 1 13rem; min-width: 0; }
+.debt-categories { display: flex; width: fit-content; max-width: 100%; }
+.debt-table td, .debt-details dd { overflow-wrap: anywhere; }
+.worker-status[data-debt-status="debtSettled"] { background: #e5f4eb; color: #185636; }
+.worker-status[data-debt-status="debtPartial"], .worker-status[data-debt-status="debtOverpaid"] { background: var(--gold-soft); color: var(--gold-ink); }
+.debt-payments, .debt-payment-notice { padding: .8rem 1.1rem; border-top: 1px solid var(--line-soft); }
+.debt-payments h3 { font-weight: 800; margin-bottom: .35rem; }
+.debt-payments li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .25rem 1rem; padding: .45rem 0; }
+.debt-payments li + li { border-top: 1px solid var(--line-soft); }
+.debt-payment-notice [role="status"] { margin-top: .4rem; }
+
+@media (max-width: 52rem) {
+  .mobile-nav-more { display: block; position: relative; grid-column: 5; grid-row: 1; color: inherit; }
+  .mobile-nav-more summary {
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .35rem;
+    min-height: 3.45rem; padding: .22rem .08rem; border-radius: .85rem; list-style: none; cursor: pointer;
+    font-size: clamp(.6rem, 2.3vw, .76rem); font-weight: 600; text-align: center;
+  }
+  .mobile-nav-more summary::-webkit-details-marker { display: none; }
+  .mobile-nav-more summary[data-active="true"], .mobile-nav-more[open] summary {
+    color: var(--gold); background: rgb(242 197 100 / 12%);
+  }
+  .mobile-nav-more-links {
+    position: absolute; inset-inline-end: 0; bottom: calc(100% + .65rem); width: min(13rem, 82vw);
+    padding: .35rem; border: 1px solid rgb(242 197 100 / 24%); border-radius: .85rem;
+    background: var(--ink-deep); box-shadow: 0 .7rem 2rem rgb(28 32 40 / 24%);
+  }
+  .mobile-nav-more-links a {
+    min-height: 2.75rem; flex-direction: row; justify-content: start; gap: .55rem; padding: .45rem .6rem;
+    font-size: .83rem; text-align: start;
+  }
+}

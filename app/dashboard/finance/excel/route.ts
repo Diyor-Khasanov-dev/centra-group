@@ -16,7 +16,7 @@ export async function GET(request: Request) {
     return new Response(messages[locale].excelLimit, { status: 413, headers: { "Cache-Control": "private, no-store" } });
   }
 
-  return new Response(new Uint8Array(await makeWorkbook(entries, locale)), {
+  return new Response(new Uint8Array(await makeWorkbook(entries, locale, template)), {
     headers: {
       "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
       "Content-Disposition": `attachment; filename="dargoh-finance${template ? "-template" : ""}.xlsx"`,
