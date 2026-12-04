@@ -7,6 +7,7 @@ import { amountField, parseAmount } from "@/lib/finance";
 import { messages, type Locale } from "@/lib/messages";
 import { parseQuantity, quantityField, units, unitScale, type Unit } from "@/lib/quantity";
 import { invoiceMaxBytes, invoiceTypes, supplyMoney, supplyTotal, supplyUrl, type SupplyExpense } from "@/lib/supply";
+import { ConversionField } from "../warehouse/stock-fields";
 import { deleteSupply, saveSupply, verifySupply } from "./actions";
 
 type Entry = Omit<SupplyExpense, "createdAt" | "updatedAt" | "deletedAt" | "verifiedAt" | "supplierId" | "invoice"> & { hasInvoice?: boolean };
@@ -116,12 +117,15 @@ export function SupplyDelete({ id, revision, page, locale }: { id: string; revis
   );
 }
 
-export function SupplyVerify({ id, revision, page, locale }: { id: string; revision: number; page: number; locale: Locale }) {
+export function SupplyVerify({ id, revision, page, locale, unit, quantity, stockUnit }: {
+  id: string; revision: number; page: number; locale: Locale; unit: Unit; quantity: number; stockUnit?: Unit;
+}) {
   const t = messages[locale];
   const [state, action, pending] = useActionState(verifySupply, {});
   return (
     <form action={action} className="supply-verify" aria-busy={pending}>
       <Fields id={id} revision={revision} page={page} />
+      {stockUnit && unit !== stockUnit && <ConversionField locale={locale} unit={unit} stockUnit={stockUnit} quantity={quantity} />}
       <button type="submit" className="button-secondary" disabled={pending}>{t.verifySupply}</button>
       {state.error && <p className="field-help" role="alert">{t[state.error]}</p>}
     </form>

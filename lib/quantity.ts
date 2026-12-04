@@ -1,4 +1,4 @@
-export const units = ["kg", "liter", "pieces"] as const;
+export const units = ["kg", "liter", "cubicMeter", "meter", "pieces"] as const;
 export type Unit = typeof units[number];
 
 export function unitScale(unit: Unit) {
@@ -19,4 +19,24 @@ export function quantityField(value: number, unit: Unit = "pieces") {
 
 export function formatQuantity(value: number, unit: Unit, locale: string) {
   return new Intl.NumberFormat(locale, { maximumFractionDigits: 3 }).format(value / unitScale(unit));
+}
+
+export type EnteredQuantity = { unit: Unit; quantity: number; factor: string };
+
+export function stockQuantity(quantity: number, unit: Unit, stockUnit: Unit, factor: string, targetUnit: string):
+  { quantity: number; entered?: EnteredQuantity } | { error: "unitMismatch" | "invalidConversion" } {
+  if (factor && targetUnit !== stockUnit) return { error: "unitMismatch" };
+  if (unit === stockUnit) return { quantity };
+  if (!factor) return { error: "unitMismatch" };
+
+  const match = /^(\d{1,7})(?:[.,](\d{1,6}))?$/.exec(factor.trim());
+  if (!match) return { error: "invalidConversion" };
+  const multiplier = BigInt(match[1] + (match[2] ?? "").padEnd(6, "0"));
+  const numerator = BigInt(quantity) * multiplier * BigInt(unitScale(stockUnit));
+  const divisor = BigInt(unitScale(unit)) * BigInt(1_000_000);
+  const result = numerator / divisor;
+  if (result <= BigInt(0) || numerator % divisor !== BigInt(0) || result > BigInt(1_000_000 * unitScale(stockUnit))) {
+    return { error: "invalidConversion" };
+  }
+  return { quantity: Number(result), entered: { unit, quantity, factor: factor.trim().replace(",", ".") } };
 }

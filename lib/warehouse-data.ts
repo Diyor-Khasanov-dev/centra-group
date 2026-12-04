@@ -45,14 +45,14 @@ export function sortProducts(products: ProductSummary[], locale: string) {
 
 type ProductDetails = ProductSummary & {
   revision: number;
-  movements: Array<Pick<Movement, "id" | "kind" | "quantity" | "createdAt" | "supplyId">>;
+  movements: Array<Pick<Movement, "id" | "kind" | "quantity" | "createdAt" | "supplyId" | "destination" | "entered">>;
 };
 
 export function getProduct(id: string) {
   return warehouseProducts().findOne<ProductDetails>({ _id: id }, {
     projection: {
       name: 1, unit: 1, revision: 1, threshold: 1, quantity: 1,
-      "movements.id": 1, "movements.kind": 1, "movements.quantity": 1, "movements.createdAt": 1, "movements.supplyId": 1,
+      "movements.id": 1, "movements.kind": 1, "movements.quantity": 1, "movements.createdAt": 1, "movements.supplyId": 1, "movements.destination": 1, "movements.entered": 1,
     },
   });
 }
@@ -65,4 +65,11 @@ export function getMovementCounts(start: string, end: string) {
     { $match: { "movements.day": range } },
     { $group: { _id: { day: "$movements.day", kind: "$movements.kind", unit: { $ifNull: ["$unit", "pieces"] } }, quantity: { $sum: "$movements.quantity" } } },
   ]).toArray();
+}
+
+export async function getStockUnits(nameKeys: string[]) {
+  const products = await warehouseProducts().find<Pick<Product, "nameKey" | "unit">>({ nameKey: { $in: nameKeys } }, {
+    projection: { nameKey: 1, unit: 1 },
+  }).toArray();
+  return new Map(products.map(({ nameKey, unit }) => [nameKey, unit ?? "pieces"] as const));
 }

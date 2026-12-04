@@ -1041,3 +1041,26 @@ button:disabled { cursor: wait; opacity: .75; }
 }
 
 .worker-status[data-status="minimumPending"] { background: var(--gold-soft); color: var(--gold-ink); }
+
+.dashboard-topbar .mobile-requests { display: none; }
+.conversion-field { min-width: 0; }
+.conversion-field label { font-size: .875rem; font-weight: 700; }
+.supply-verify .conversion-field { margin-bottom: .45rem; }
+.request-summary dd { overflow-wrap: anywhere; white-space: pre-wrap; }
+.worker-form textarea {
+  width: 100%;
+  padding: .65rem .75rem;
+  resize: vertical;
+  border: 1px solid var(--line);
+  border-radius: .55rem;
+  background: var(--surface);
+  color: var(--ink);
+}
+@media (max-width: 52rem) {
+  .dashboard-nav a[data-mobile-hidden="true"] { display: none; }
+  .dashboard-topbar .mobile-requests { display: grid; }
+}
+@media (max-width: 24rem) {
+  .dashboard-topbar:has(.mobile-requests) .topbar-control,
+  .dashboard-topbar:has(.mobile-requests) .topbar-profile { width: 2.15rem; height: 2.15rem; }
+}

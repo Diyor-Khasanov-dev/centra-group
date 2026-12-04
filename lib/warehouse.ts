@@ -1,4 +1,4 @@
-import type { Unit } from "./quantity";
+import type { EnteredQuantity, Unit } from "./quantity";
 import type { Role } from "./workers";
 
 export const warehousePath = "/dashboard/warehouse";
@@ -14,6 +14,20 @@ export function canViewWarehouseOverview(role: Role) {
 export const movementKinds = ["receipt", "issue"] as const;
 export type MovementKind = typeof movementKinds[number];
 
+export type StockDestination = { block: string; floor: string; recipient: string };
+
+export function stockDestination(form: FormData): StockDestination | null {
+  const read = (key: string) => {
+    const value = form.get(key);
+    return typeof value === "string" ? value.trim().replace(/\s+/gu, " ") : "";
+  };
+  const block = read("block");
+  const floor = read("floor");
+  const recipient = read("recipient");
+  return block && block.length <= 40 && floor && floor.length <= 40 && recipient.length >= 2 && recipient.length <= 120
+    ? { block, floor, recipient } : null;
+}
+
 export type Movement = {
   id: string;
   kind: MovementKind;
@@ -22,6 +36,8 @@ export type Movement = {
   createdAt: Date;
   createdBy: string;
   supplyId?: string;
+  destination?: StockDestination;
+  entered?: EnteredQuantity;
 };
 
 export type Product = {

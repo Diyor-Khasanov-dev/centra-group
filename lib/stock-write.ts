@@ -4,7 +4,7 @@ import { randomUUID } from "node:crypto";
 import { MongoServerError, type ClientSession } from "mongodb";
 import { databaseTransaction } from "./database";
 import type { MessageKey } from "./messages";
-import type { Unit } from "./quantity";
+import { stockQuantity, units, type Unit } from "./quantity";
 import { inventoryQuantity, type Movement } from "./warehouse";
 import { ensureProductIndex, warehouseProducts } from "./warehouse-data";
 
@@ -20,34 +20,43 @@ export async function stockTransaction<T>(work: (session: ClientSession) => Prom
   }
 }
 
-export async function appendStock(name: { name: string; nameKey: string }, unit: Unit, movement: Movement, session: ClientSession):
+export async function appendStock(name: { name: string; nameKey: string }, unit: Unit, movement: Movement, session: ClientSession, factor = "", targetUnit = ""):
   Promise<{ error: MessageKey } | { productId: string; added: boolean; created: boolean; name: string }> {
   const products = warehouseProducts();
   const product = await products.findOne({ nameKey: name.nameKey }, { session });
   if (!product) {
     if (movement.kind === "issue") return { error: "unknownStockProduct" };
+    const stockUnit = factor ? units.find((candidate) => candidate === targetUnit) : unit;
+    if (!stockUnit) return { error: "unitMismatch" };
+    const normalized = stockQuantity(movement.quantity, unit, stockUnit, factor, targetUnit);
+    if ("error" in normalized) return normalized;
     const { insertedId } = await products.insertOne({
-      _id: randomUUID(), ...name, unit, quantity: movement.quantity,
-      revision: 0, movements: [movement],
+      _id: randomUUID(), ...name, unit: stockUnit, quantity: normalized.quantity,
+      revision: 0, movements: [{ ...movement, ...normalized }],
     }, { session });
     return { productId: insertedId, added: true, created: true, name: name.name };
   }
 
-  if ((product.unit ?? "pieces") !== unit) return { error: "unitMismatch" };
+  const normalized = stockQuantity(movement.quantity, unit, product.unit ?? "pieces", factor, targetUnit);
+  if ("error" in normalized) return normalized;
+  const stored = { ...movement, ...normalized };
   const existing = product.movements.find((entry) => entry.id === movement.id);
   if (existing) {
-    if (existing.kind !== movement.kind || existing.quantity !== movement.quantity ||
-        existing.createdBy !== movement.createdBy || existing.supplyId !== movement.supplyId) {
+    if (existing.kind !== movement.kind || existing.quantity !== stored.quantity ||
+        existing.createdBy !== movement.createdBy || existing.supplyId !== movement.supplyId ||
+        existing.destination?.block !== stored.destination?.block || existing.destination?.floor !== stored.destination?.floor ||
+        existing.destination?.recipient !== stored.destination?.recipient || existing.entered?.unit !== stored.entered?.unit ||
+        existing.entered?.quantity !== stored.entered?.quantity || existing.entered?.factor !== stored.entered?.factor) {
       return { error: "warehouseChanged" };
     }
     return { productId: product._id, added: false, created: false, name: product.name };
   }
   if (product.movements.length >= 10_000) return { error: "movementLimit" };
-  if (movement.kind === "issue" && movement.quantity > product.quantity) return { error: "negativeStock" };
+  if (movement.kind === "issue" && stored.quantity > product.quantity) return { error: "negativeStock" };
 
   await products.updateOne({ _id: product._id }, {
-    $push: { movements: movement },
-    $inc: { revision: 1, quantity: movement.kind === "receipt" ? movement.quantity : -movement.quantity },
+    $push: { movements: stored },
+    $inc: { revision: 1, quantity: movement.kind === "receipt" ? stored.quantity : -stored.quantity },
   }, { session });
   return { productId: product._id, added: true, created: false, name: product.name };
 }
