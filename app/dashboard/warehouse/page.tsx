@@ -20,12 +20,15 @@ export default async function WarehousePage({ searchParams }: PageProps<"/dashbo
   const t = messages[locale];
   const numberLocale = locale === "ru" ? "ru-RU" : "uz-Latn-UZ";
   const canSeeOverview = canViewWarehouseOverview(session.role);
-  const view = canSeeOverview ? warehouseViews.find((item) => item === params.view) ?? null : null;
+  const director = session.role === "director";
+  const view = director && params.view === "minimumPending" ? "minimumPending"
+    : canSeeOverview ? warehouseViews.find((item) => item === params.view) ?? null : null;
   const url = view ? `${warehousePath}?view=${view}` : warehousePath;
   const visible = products.filter((product) => view === "lowStock" || view === "outOfStock"
-    ? stockStatus(product) === view : true);
+    ? stockStatus(product) === view : view !== "minimumPending" || product.threshold === undefined);
+  const pendingCount = director ? products.filter(({ threshold }) => threshold === undefined).length : 0;
   sortProducts(visible, numberLocale);
-  const explanations = { products: t.productsExplanation, lowStock: t.lowExplanation, outOfStock: t.outExplanation };
+  const explanations = { products: t.productsExplanation, lowStock: t.lowExplanation, outOfStock: t.outExplanation, minimumPending: t.minimumPendingDescription };
   const columns = [t.productName, t.onHand, t.lowThreshold, t.status];
 
   return (
@@ -39,6 +42,9 @@ export default async function WarehousePage({ searchParams }: PageProps<"/dashbo
           {session.role === "accountant" && <a href={`${warehousePath}/excel`} className="button-link button-secondary">
             <Download size={17} aria-hidden="true" /> {t.excelExport}
           </a>}
+          {director && pendingCount > 0 && !view && <Link href={`${warehousePath}?view=minimumPending`} className="button-link button-secondary">
+            {t.minimumPending} · {pendingCount}
+          </Link>}
           {view && <Link href={warehousePath} className="button-link button-secondary">{t.warehouse}</Link>}
           {canSeeOverview && <Link href={warehouseOverviewPath} className="button-link button-secondary">{t.warehouseOverview}</Link>}
           {canEdit && <Link id="movement-create" href={`${url}${view ? "&" : "?"}operation=new`} scroll={false} className="button-link button-primary">
@@ -59,7 +65,12 @@ export default async function WarehousePage({ searchParams }: PageProps<"/dashbo
                       <span className="worker-name">{product.name}</span><ChevronRight size={15} aria-hidden="true" />
                     </Link></th>
                     <td role="cell"><span className="record-mobile-label" aria-hidden="true">{t.onHand}</span>{formatQuantity(product.quantity, product.unit ?? "pieces", numberLocale)} {t[product.unit ?? "pieces"]}</td>
-                    <td role="cell"><span className="record-mobile-label" aria-hidden="true">{t.lowThreshold}</span>{formatQuantity(product.threshold, product.unit ?? "pieces", numberLocale)} {t[product.unit ?? "pieces"]}</td>
+                    <td role="cell">
+                      <span className="record-mobile-label" aria-hidden="true">{t.lowThreshold}</span>
+                      {product.threshold === undefined
+                        ? director ? <Link className="text-link" href={productUrl(product._id, "minimum")}>{t.setMinimum}</Link> : t.minimumPending
+                        : `${formatQuantity(product.threshold, product.unit ?? "pieces", numberLocale)} ${t[product.unit ?? "pieces"]}`}
+                    </td>
                     <td role="cell"><span className="record-mobile-label" aria-hidden="true">{t.status}</span><span className="worker-status" data-status={status}>{t[status]}</span></td>
                   </tr>
                 );

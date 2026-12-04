@@ -6,9 +6,9 @@ import { Dropdown } from "@/app/ui/dropdown";
 import { quantityField, units, type Unit } from "@/lib/quantity";
 import { messages, type Locale } from "@/lib/messages";
 import { movementKinds, productUrl, type Movement, type Product } from "@/lib/warehouse";
-import { changeMovement, createMovement, deleteProduct, saveProduct } from "./actions";
+import { changeMovement, createMovement, deleteProduct, saveProduct, saveStockMinimum } from "./actions";
 
-type Details = Pick<Product, "_id" | "name" | "threshold" | "revision" | "unit">;
+type Details = Pick<Product, "_id" | "name" | "revision" | "unit">;
 type EditableMovement = Pick<Movement, "id" | "kind" | "quantity">;
 
 function TargetFields({ id, revision, page }: { id: string; revision?: number; page?: number }) {
@@ -25,7 +25,6 @@ export function ProductForm({ locale, closeUrl, product }: {
   const t = messages[locale];
   const [state, action, pending] = useActionState(saveProduct, {});
   const [name, setName] = useState(product.name);
-  const [threshold, setThreshold] = useState(quantityField(product.threshold, product.unit));
 
   return (
     <form action={action} className="account-panel worker-form" aria-busy={pending}>
@@ -34,10 +33,35 @@ export function ProductForm({ locale, closeUrl, product }: {
         <label htmlFor="stock-product-name">{t.productName}</label>
         <input id="stock-product-name" name="name" value={name} onChange={(event) => setName(event.target.value)} required maxLength={120} />
       </div>
+      {state.error && <p className="form-error worker-form-error" role="alert">{t[state.error]}</p>}
+      <div className="account-actions">
+        <Link href={closeUrl} replace scroll={false} className="button-link button-secondary">{t.cancel}</Link>
+        <button type="submit" className="button-primary" disabled={pending}>{pending ? t.saving : t.save}</button>
+      </div>
+    </form>
+  );
+}
+
+export function StockMinimumForm({ locale, product, page, closeUrl }: {
+  locale: Locale; product: Pick<Product, "_id" | "name" | "threshold" | "unit">; page: number; closeUrl: string;
+}) {
+  const t = messages[locale];
+  const [state, action, pending] = useActionState(saveStockMinimum, {});
+  const unit = product.unit ?? "pieces";
+  const [value, setValue] = useState(product.threshold === undefined ? "" : quantityField(product.threshold, unit));
+
+  return (
+    <form action={action} className="account-panel worker-form" aria-busy={pending}>
+      <TargetFields id={product._id} page={page} />
+      <input type="hidden" name="previousMinimum" value={product.threshold ?? ""} />
       <div className="setting-row">
-        <label htmlFor="stock-threshold">{t.lowThreshold}</label>
-        <input id="stock-threshold" name="threshold" type="number" value={threshold}
-          onChange={(event) => setThreshold(event.target.value)} min={0} max={1000000} step={product.unit === "pieces" || !product.unit ? 1 : 0.001} required />
+        <label htmlFor="stock-threshold">{t.lowThreshold} ({t[unit]})</label>
+        <div className="field">
+          <input id="stock-threshold" name="threshold" type="number" value={value}
+            onChange={(event) => setValue(event.target.value)} min={0} max={1000000}
+            step={unit === "pieces" ? 1 : 0.001} required aria-describedby="stock-threshold-help" />
+          <p className="field-help" id="stock-threshold-help">{t.minimumHelp}</p>
+        </div>
       </div>
       {state.error && <p className="form-error worker-form-error" role="alert">{t[state.error]}</p>}
       <div className="account-actions">

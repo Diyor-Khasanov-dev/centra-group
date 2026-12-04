@@ -7,7 +7,7 @@ type Actor = { fullName?: string; username?: string; role: "accountant" | "suppl
 
 export type Activity = {
   area: "finance" | "warehouse";
-  change: "activityCreated" | "activityEdited" | "activityDeleted" | "activityImported" | "activityReceived" | "activityReversed";
+  change: "activityCreated" | "activityEdited" | "activityDeleted" | "activityImported" | "activityReceived" | "activityReversed" | "activityMinimumRequired";
   title: string;
   actorName?: string;
   actorRole: Actor["role"];

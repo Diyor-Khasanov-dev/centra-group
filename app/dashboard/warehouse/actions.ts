@@ -10,6 +10,7 @@ import type { MessageKey } from "@/lib/messages";
 import { ensureProductIndex, requireWarehouseman, warehouseProducts } from "@/lib/warehouse-data";
 import { appendStock, stockTransaction } from "@/lib/stock-write";
 import { inventoryQuantity, isWarehouseId, movementKinds, productName, productUrl, warehousePath } from "@/lib/warehouse";
+import { requireDirector } from "@/lib/worker-data";
 import { employmentToday } from "@/lib/workers";
 
 type State = { error?: MessageKey };
@@ -43,14 +44,9 @@ export async function saveProduct(_previous: State, form: FormData): Promise<Sta
   if (!target || !name) return { error: "checkFields" };
   try {
     await ensureProductIndex();
-    const product = await warehouseProducts().findOne(target, { projection: { unit: 1 } });
-    if (!product) return { error: "warehouseChanged" };
-    const threshold = parseQuantity(text(form, "threshold"), product.unit ?? "pieces", true);
-    if (threshold === null) return { error: "checkFields" };
-    const changes = { ...name, threshold };
     const error = await approvedMutation(account._id,
       { scope: "product", id: target._id, revision: target.revision, operation: "edit" }, async (dbSession) => {
-        const { matchedCount } = await warehouseProducts().updateOne(target, { $set: changes, $inc: { revision: 1 } }, { session: dbSession });
+        const { matchedCount } = await warehouseProducts().updateOne(target, { $set: name, $inc: { revision: 1 } }, { session: dbSession });
         if (!matchedCount) return "warehouseChanged";
         await recordActivity(account, { area: "warehouse", change: "activityEdited", title: name.name, productId: target._id }, dbSession);
       });
@@ -63,6 +59,36 @@ export async function saveProduct(_previous: State, form: FormData): Promise<Sta
 
   updateViews();
   redirect(productUrl(target._id));
+}
+
+export async function saveStockMinimum(_previous: State, form: FormData): Promise<State> {
+  await requireDirector();
+  const id = text(form, "id");
+  const previous = form.get("previousMinimum");
+  if (!isWarehouseId(id) || typeof previous !== "string") return { error: "checkFields" };
+  const expected = previous === "" ? undefined : fieldInt(previous, 0, 1_000_000_000);
+  if (expected === null) return { error: "checkFields" };
+
+  try {
+    const products = warehouseProducts();
+    const product = await products.findOne({ _id: id }, { projection: { unit: 1 } });
+    if (!product) return { error: "warehouseChanged" };
+    const threshold = parseQuantity(text(form, "threshold"), product.unit ?? "pieces", true);
+    if (threshold === null) return { error: "checkFields" };
+    // Compare the minimum independently so stock activity and pending approvals retain their revision.
+    const { matchedCount } = await products.updateOne({
+      _id: id, threshold: expected ?? { $exists: false },
+    }, { $set: { threshold } });
+    if (!matchedCount) return { error: "warehouseChanged" };
+  } catch (error) {
+    console.error("Stock minimum update failed", error instanceof Error ? error.name : "Unknown error");
+    return { error: "saveError" };
+  }
+
+  updateViews();
+  revalidatePath(productUrl(id));
+  const page = fieldInt(text(form, "page"), 1, 1000) ?? 1;
+  redirect(productUrl(id, undefined, page));
 }
 
 export async function deleteProduct(_previous: State, form: FormData): Promise<State> {
@@ -106,7 +132,7 @@ export async function createMovement(_previous: State, form: FormData): Promise<
       const result = await appendStock(name, unit, movement, dbSession);
       if ("error" in result) return result;
       if (result.added) await recordActivity(account, {
-        area: "warehouse", change: "activityCreated", title: result.name, productId: result.productId,
+        area: "warehouse", change: result.created ? "activityMinimumRequired" : "activityCreated", title: result.name, productId: result.productId,
       }, dbSession);
       return result;
     });

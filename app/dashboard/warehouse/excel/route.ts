@@ -21,7 +21,7 @@ export async function GET() {
   for (const product of sortProducts(products, locale === "ru" ? "ru-RU" : "uz-Latn-UZ")) {
     const unit = product.unit ?? "pieces";
     const scale = unitScale(unit);
-    sheet.addRow([product.name, product.quantity / scale, product.threshold / scale, t[unit], t[stockStatus(product)]]);
+    sheet.addRow([product.name, product.quantity / scale, product.threshold === undefined ? null : product.threshold / scale, t[unit], t[stockStatus(product)]]);
   }
   return new Response(new Uint8Array(await workbook.xlsx.writeBuffer()), {
     headers: {

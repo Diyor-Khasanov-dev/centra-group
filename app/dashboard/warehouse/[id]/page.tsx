@@ -11,7 +11,7 @@ import { formatQuantity } from "@/lib/quantity";
 import { messages } from "@/lib/messages";
 import { getProduct, requireWarehouseAccess } from "@/lib/warehouse-data";
 import { isWarehouseId, productUrl, stockStatus, warehousePath } from "@/lib/warehouse";
-import { MovementForm, ProductForm, StockDelete } from "../forms";
+import { MovementForm, ProductForm, StockDelete, StockMinimumForm } from "../forms";
 
 const pageSize = 25;
 
@@ -21,6 +21,7 @@ export async function generateMetadata() {
 
 export default async function ProductPage({ params, searchParams }: PageProps<"/dashboard/warehouse/[id]">) {
   const session = await requireWarehouseAccess();
+  const canSetMinimum = session.role === "director";
   const canEdit = session.role === "warehouseman";
   const [locale, { id }, query] = await Promise.all([getLocale(), params, searchParams]);
   if (!isWarehouseId(id)) notFound();
@@ -35,6 +36,7 @@ export default async function ProductPage({ params, searchParams }: PageProps<"/
   const parsedPage = typeof query.page === "string" && /^\d{1,3}$/.test(query.page) ? Number(query.page) : 1;
   const page = Math.min(pages, Math.max(1, parsedPage));
   const closeUrl = productUrl(id, undefined, page);
+  const minimumOpen = canSetMinimum && query.movement === "minimum";
   const selection = canEdit && typeof query.movement === "string" ? query.movement : null;
   const removing = selection?.startsWith("delete-");
   const current = product.movements.find((movement) => movement.id === (removing ? selection?.slice(7) : selection));
@@ -55,6 +57,10 @@ export default async function ProductPage({ params, searchParams }: PageProps<"/
       <Link href={warehousePath} className="text-link">{t.warehouse}</Link>
       <header className="dashboard-heading workers-heading">
         <div><h1 id="product-heading">{product.name}</h1></div>
+        {canSetMinimum && <Link id="stock-minimum-trigger" href={productUrl(id, "minimum", page)} scroll={false}
+          className={`button-link ${product.threshold === undefined ? "button-primary" : "button-secondary"}`}>
+          {product.threshold === undefined ? t.setMinimum : t.editMinimum}
+        </Link>}
         {canEdit && <div className="finance-toolbar">
           <Link id="movement-product-edit" href={productUrl(id, "product", page)} scroll={false} className="button-link button-secondary">{t.editProduct}</Link>
           {!product.movements.length && <Link id="movement-product-delete" href={productUrl(id, "remove", page)} scroll={false}
@@ -65,7 +71,7 @@ export default async function ProductPage({ params, searchParams }: PageProps<"/
         </div>}
       </header>
       <dl className="finance-card stock-product-summary">
-        {([[t.onHand, quantity(product.quantity)], [t.lowThreshold, quantity(product.threshold)],
+        {([[t.onHand, quantity(product.quantity)], [t.lowThreshold, product.threshold === undefined ? t.minimumPending : quantity(product.threshold)],
           [t.status, t[status]]] as const).map(([label, value]) => (
           <div key={label}><dt>{label}</dt><dd>{value}</dd></div>
         ))}
@@ -98,6 +104,12 @@ export default async function ProductPage({ params, searchParams }: PageProps<"/
           {page < pages && <Link href={productUrl(id, undefined, page + 1)} className="button-link button-secondary">{t.next}</Link>}
         </nav>}
       </section>
+      {minimumOpen && (
+        <RouteDialog title={product.threshold === undefined ? t.setMinimum : t.editMinimum} closeLabel={t.close}
+          closeUrl={closeUrl} queryParam="movement" triggerId="stock-minimum-trigger" fallbackTriggerId="stock-minimum-trigger">
+          <StockMinimumForm locale={locale} product={details} page={page} closeUrl={closeUrl} />
+        </RouteDialog>
+      )}
       {selection && (
         <RouteDialog key={selection} title={deletingProduct ? t.deleteProduct : removing ? t.deleteMovement
           : selection === "product" ? t.editProduct : current ? t.editMovement : t.addMovement}

@@ -29,7 +29,7 @@ export type Product = {
   name: string;
   nameKey: string;
   unit?: Unit;
-  threshold: number;
+  threshold?: number;
   quantity: number;
   revision: number;
   movements: Movement[];
@@ -53,6 +53,7 @@ export function isWarehouseId(value: string) {
 
 export function stockStatus(product: Pick<Product, "quantity" | "threshold">) {
   if (product.quantity === 0) return "outOfStock";
+  if (product.threshold === undefined) return "minimumPending";
   return product.quantity <= product.threshold ? "lowStock" : "inStock";
 }
 
