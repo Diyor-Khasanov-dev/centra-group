@@ -11,7 +11,8 @@ import { messages } from "@/lib/messages";
 import { formatQuantity, unitScale } from "@/lib/quantity";
 import { availableWarehousemen, requireSupplyAccess, supplyExpenses, visibleSupply } from "@/lib/supply-data";
 import { supplyMoney, supplyTotal, supplyUrl } from "@/lib/supply";
-import { isWarehouseId } from "@/lib/warehouse";
+import { getStockUnits } from "@/lib/warehouse-data";
+import { isWarehouseId, productName } from "@/lib/warehouse";
 import { employmentToday } from "@/lib/workers";
 import { SupplyDelete, SupplyForm, SupplyVerify } from "./form";
 import { InvoiceViewer } from "./invoice-viewer";
@@ -47,6 +48,10 @@ export default async function SupplyPage({ searchParams }: PageProps<"/dashboard
       projection: { fullName: 1 },
     }).sort({ fullName: 1, _id: 1 }).toArray() : [],
   ]);
+  const stockUnits = canVerify ? await getStockUnits(entries.slice(0, pageSize).flatMap((entry) => {
+    const name = productName(entry.product);
+    return !entry.verifiedAt && name ? [name.nameKey] : [];
+  })) : undefined;
   const recipients = warehousemen.flatMap(({ _id, fullName }) =>
     fullName ? [{ value: _id, label: fullName }] : []);
   const numberLocale = locale === "ru" ? "ru-RU" : "uz-Latn-UZ";
@@ -75,7 +80,8 @@ export default async function SupplyPage({ searchParams }: PageProps<"/dashboard
                 entry.from, entry.recipientName,
               ];
               const verification = canVerify && !entry.verifiedAt
-                ? <SupplyVerify id={entry._id} revision={entry.revision} page={page} locale={locale} />
+                ? <SupplyVerify id={entry._id} revision={entry.revision} page={page} locale={locale} unit={entry.unit}
+                    quantity={entry.quantity} stockUnit={stockUnits?.get(productName(entry.product)?.nameKey ?? "")} />
                 : undefined;
               return (
                 <tr key={entry._id} role="row">

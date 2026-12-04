@@ -5,11 +5,11 @@ import { approvedMutation } from "@/lib/approval-data";
 import { MongoServerError } from "mongodb";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { parseQuantity, units } from "@/lib/quantity";
+import { parseQuantity, stockQuantity, units } from "@/lib/quantity";
 import type { MessageKey } from "@/lib/messages";
 import { ensureProductIndex, requireWarehouseman, warehouseProducts } from "@/lib/warehouse-data";
 import { appendStock, stockTransaction } from "@/lib/stock-write";
-import { inventoryQuantity, isWarehouseId, movementKinds, productName, productUrl, warehousePath } from "@/lib/warehouse";
+import { inventoryQuantity, isWarehouseId, movementKinds, productName, productUrl, stockDestination, warehousePath } from "@/lib/warehouse";
 import { requireDirector } from "@/lib/worker-data";
 import { employmentToday } from "@/lib/workers";
 
@@ -122,14 +122,17 @@ export async function createMovement(_previous: State, form: FormData): Promise<
   const quantity = unit ? parseQuantity(text(form, "quantity"), unit) : null;
   if (!isWarehouseId(movementId) || !name || !kind || !unit || quantity === null) return { error: "checkFields" };
 
+  const destination = kind === "issue" ? stockDestination(form) : null;
+  if (kind === "issue" && !destination) return { error: "checkFields" };
+
   const movement = {
-    id: movementId, kind, quantity, day: employmentToday(), createdAt: new Date(), createdBy: account._id,
+    id: movementId, kind, quantity, ...(destination ? { destination } : {}), day: employmentToday(), createdAt: new Date(), createdBy: account._id,
   };
   let productId: string | undefined;
 
   try {
     const result = await stockTransaction(async (dbSession) => {
-      const result = await appendStock(name, unit, movement, dbSession);
+      const result = await appendStock(name, unit, movement, dbSession, text(form, "factor"), text(form, "conversionUnit"));
       if ("error" in result) return result;
       if (result.added) await recordActivity(account, {
         area: "warehouse", change: result.created ? "activityMinimumRequired" : "activityCreated", title: result.name, productId: result.productId,
@@ -165,11 +168,19 @@ export async function changeMovement(_previous: State, form: FormData): Promise<
     const position = product?.movements.findIndex((entry) => entry.id === movementId) ?? -1;
     if (!product || position < 0 || product.movements[position].supplyId) return { error: "warehouseChanged" };
 
-    const quantity = parseQuantity(text(form, "quantity"), product.unit ?? "pieces");
-    if (operation === "update" && quantity === null) return { error: "checkFields" };
     const entries = product.movements;
     if (operation === "remove") entries.splice(position, 1);
-    else if (kind && quantity !== null) entries[position] = { ...entries[position], kind, quantity };
+    else {
+      const stockUnit = product.unit ?? "pieces";
+      const unit = units.find((value) => value === form.get("unit"));
+      const quantity = unit ? parseQuantity(text(form, "quantity"), unit) : null;
+      const destination = kind === "issue" ? stockDestination(form) : null;
+      if (!kind || !unit || quantity === null || (kind === "issue" && !destination)) return { error: "checkFields" };
+      const normalized = stockQuantity(quantity, unit, stockUnit, text(form, "factor"), text(form, "conversionUnit"));
+      if ("error" in normalized) return { error: normalized.error };
+      const { id, day, createdAt, createdBy } = entries[position];
+      entries[position] = { id, day, createdAt, createdBy, kind, ...normalized, ...(destination ? { destination } : {}) };
+    }
 
     const onHand = inventoryQuantity(entries);
     if (onHand === null) return { error: "negativeStock" };

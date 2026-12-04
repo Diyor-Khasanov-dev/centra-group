@@ -1,6 +1,6 @@
 "use client";
 
-import { Bell, ClipboardCheck, Truck, LayoutDashboard, LogOut, PanelLeftClose, UserRound, UsersRound, WalletCards, Warehouse } from "lucide-react";
+import { Bell, ClipboardCheck, ClipboardList, Truck, LayoutDashboard, LogOut, PanelLeftClose, UserRound, UsersRound, WalletCards, Warehouse } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -12,6 +12,7 @@ import { signOut } from "./sign-out";
 
 import { messages, type Locale } from "@/lib/messages";
 import { canViewFinance, financePath } from "@/lib/finance";
+import { requestsPath } from "@/lib/warehouse-requests";
 import { canViewWarehouse, warehousePath } from "@/lib/warehouse";
 import { supplyPath } from "@/lib/supply";
 import type { Role } from "@/lib/workers";
@@ -23,6 +24,7 @@ const destinations = [
   { href: financePath, label: "finance", icon: WalletCards },
   { href: warehousePath, label: "warehouse", icon: Warehouse },
   { href: supplyPath, label: "supply", icon: Truck },
+  { href: requestsPath, label: "requests", icon: ClipboardList },
   { href: approvalsPath, label: "approvals", icon: ClipboardCheck },
   { href: "/dashboard/workers", label: "workers", icon: UsersRound },
 ] as const;
@@ -49,8 +51,10 @@ export function DashboardShell({ children, locale, role, fullName, languageSwitc
     if (label === "warehouse") return canViewWarehouse(role);
     return true;
   });
-  const sideSlots = links.length === 2 ? [2] : links.length === 3 ? [2, 4] : [1, 2, 4, 5];
-  const secondary = links.filter(({ href }) => href !== primary);
+  const mobileInTopbar = (href: string) => role === "director" && href === requestsPath;
+  const mobileLinks = links.filter(({ href }) => !mobileInTopbar(href));
+  const sideSlots = mobileLinks.length === 3 ? [2, 4] : [1, 2, 4, 5];
+  const secondary = mobileLinks.filter(({ href }) => href !== primary);
   const SectionIcon = pathname === notificationsPath ? Bell
     : pathname.startsWith("/dashboard/settings") ? UserRound : currentDestination?.icon ?? LayoutDashboard;
   const [collapsed, setCollapsed] = useState(false);
@@ -69,6 +73,10 @@ export function DashboardShell({ children, locale, role, fullName, languageSwitc
         </div>
         <div className="topbar-actions">
           {languageSwitch}
+          {role === "director" && <Link href={requestsPath} className="topbar-control mobile-requests" aria-label={t.requests}
+            title={t.requests} aria-current={pathname === requestsPath ? "page" : undefined}>
+            <ClipboardList size={18} aria-hidden="true" />
+          </Link>}
           {role === "director" && <Link href={notificationsPath} className="topbar-control topbar-notifications"
             aria-label={t.notifications} aria-describedby="director-activity-count" title={t.notifications} aria-current={pathname === notificationsPath ? "page" : undefined}>
             <Bell size={19} aria-hidden="true" />
@@ -82,7 +90,7 @@ export function DashboardShell({ children, locale, role, fullName, languageSwitc
             title={t.signOut} aria-label={t.signOut}><LogOut size={18} aria-hidden="true" /></button>
         </div>
       </header>
-      <aside className="dashboard-sidebar" data-link-count={links.length} aria-label={t.sidebar}>
+      <aside className="dashboard-sidebar" data-link-count={mobileLinks.length} aria-label={t.sidebar}>
         <div className="sidebar-header">
           <Link href={role === "director" ? financePath : "/dashboard"} aria-label={t.home} className="brand sidebar-brand">
             <Image src="/brand/dargoh-wordmark.svg" className="sidebar-wordmark" alt="" width={145} height={42} />
@@ -98,7 +106,7 @@ export function DashboardShell({ children, locale, role, fullName, languageSwitc
         <div id="sidebar-menu" className="sidebar-menu">
           <nav className="dashboard-nav" aria-label={t.dashboard}>
             {links.map(({ href, label, icon: Icon }) => (
-              <Link key={href} href={href} aria-label={t[label]} title={t[label]} data-primary={href === primary}
+              <Link key={href} href={href} aria-label={t[label]} title={t[label]} data-primary={href === primary} data-mobile-hidden={mobileInTopbar(href)}
                 style={{ "--mobile-slot": href === primary ? 3 : sideSlots[secondary.findIndex((link) => link.href === href)] } as CSSProperties}
                 aria-current={currentDestination?.href === href ? "page" : undefined}
                 aria-describedby={label === "approvals" ? "director-approval-count" : undefined}>

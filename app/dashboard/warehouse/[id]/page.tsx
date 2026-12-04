@@ -43,7 +43,7 @@ export default async function ProductPage({ params, searchParams }: PageProps<"/
   const deletingProduct = selection === "remove" && product.movements.length === 0;
   if (selection && selection !== "new" && selection !== "product" && (!current || current.supplyId) && !deletingProduct) redirect(closeUrl);
   const details = { _id: id, name: product.name, unit, threshold: product.threshold, revision: product.revision };
-  const movement = current && { id: current.id, kind: current.kind, quantity: current.quantity };
+  const movement = current && { id: current.id, kind: current.kind, quantity: current.quantity, destination: current.destination, entered: current.entered };
   const approvalTarget: ApprovalTarget | null = deletingProduct || selection === "product"
     ? { scope: "product", id, revision: product.revision, operation: deletingProduct ? "delete" : "edit" }
     : current ? { scope: "movement", id: current.id, productId: id, revision: product.revision, operation: removing ? "delete" : "edit" }
@@ -82,7 +82,7 @@ export default async function ProductPage({ params, searchParams }: PageProps<"/
           <div className="records-table-wrap" role="region" aria-label={t.stockMovement} tabIndex={0}>
             <table className="records-table" role="table">
               <thead role="rowgroup"><tr role="row">
-                {[t.movementKind, t.date, t.quantity].map((title) => <th key={title} scope="col" role="columnheader">{title}</th>)}
+                {[t.movementKind, t.date, t.quantity, t.stockDestination].map((title) => <th key={title} scope="col" role="columnheader">{title}</th>)}
               </tr></thead>
               <tbody role="rowgroup">
                 {visible.map((item) => (
@@ -91,7 +91,18 @@ export default async function ProductPage({ params, searchParams }: PageProps<"/
                       <span className="worker-name">{t[item.kind]}</span><ChevronRight size={15} aria-hidden="true" />
                     </Link> : t[item.kind]} {item.supplyId && <small className="field-help">{t.supply}</small>}</th>
                     <td role="cell"><span className="record-mobile-label" aria-hidden="true">{t.date}</span>{date.format(item.createdAt)}</td>
-                    <td role="cell"><span className="record-mobile-label" aria-hidden="true">{t.quantity}</span>{item.kind === "receipt" ? "+" : "−"}{quantity(item.quantity)}</td>
+                    <td role="cell">
+                      <span className="record-mobile-label" aria-hidden="true">{t.quantity}</span>{item.kind === "receipt" ? "+" : "−"}{quantity(item.quantity)}
+                      {item.entered && <small className="field-help finance-entry-rate">
+                        {formatQuantity(item.entered.quantity, item.entered.unit, numberLocale)} {t[item.entered.unit]} × {item.entered.factor}
+                      </small>}
+                    </td>
+                    <td role="cell">
+                      <span className="record-mobile-label" aria-hidden="true">{t.stockDestination}</span>
+                      {item.destination ? <>{item.destination.recipient}<small className="field-help finance-entry-rate">
+                        {t.destinationBlock} {item.destination.block} · {t.destinationFloor} {item.destination.floor}
+                      </small></> : "—"}
+                    </td>
                   </tr>
                 ))}
               </tbody>

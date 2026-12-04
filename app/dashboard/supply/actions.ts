@@ -178,7 +178,7 @@ export async function verifySupply(_previous: State, form: FormData): Promise<St
       const result = await appendStock(name, expense.unit, {
         id: _id, supplyId: _id, kind: "receipt", quantity: expense.quantity,
         day: employmentToday(), createdAt: now, createdBy: actor._id,
-      }, session);
+      }, session, text(form, "factor"), text(form, "conversionUnit"));
       if ("error" in result) return result.error;
       const updated = await records.updateOne(target, {
         $set: { verifiedAt: now, updatedAt: now, stockProductId: result.productId }, $inc: { revision: 1 },

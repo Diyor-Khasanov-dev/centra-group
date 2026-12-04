@@ -1,15 +1,16 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState, useState } from "react";
+import { startTransition, useActionState, useState, type FormEvent } from "react";
 import { Dropdown } from "@/app/ui/dropdown";
-import { quantityField, units, type Unit } from "@/lib/quantity";
+import { parseQuantity, quantityField, units, type Unit } from "@/lib/quantity";
 import { messages, type Locale } from "@/lib/messages";
-import { movementKinds, productUrl, type Movement, type Product } from "@/lib/warehouse";
+import { movementKinds, productName, productUrl, type Movement, type Product } from "@/lib/warehouse";
+import { ConversionField, DestinationFields } from "./stock-fields";
 import { changeMovement, createMovement, deleteProduct, saveProduct, saveStockMinimum } from "./actions";
 
 type Details = Pick<Product, "_id" | "name" | "revision" | "unit">;
-type EditableMovement = Pick<Movement, "id" | "kind" | "quantity">;
+type EditableMovement = Pick<Movement, "id" | "kind" | "quantity" | "destination" | "entered">;
 
 function TargetFields({ id, revision, page }: { id: string; revision?: number; page?: number }) {
   return <>
@@ -73,30 +74,44 @@ export function StockMinimumForm({ locale, product, page, closeUrl }: {
 }
 
 type MovementFormProps = { locale: Locale; id: string; closeUrl: string } & (
-  | { product: Details; movement: EditableMovement; page: number; suggestedNames?: never }
-  | { product?: Details; movement?: undefined; page?: undefined; suggestedNames?: string[] }
+  | { product: Details; movement: EditableMovement; page: number; suggestedProducts?: never }
+  | { product?: Details; movement?: undefined; page?: undefined; suggestedProducts?: { name: string; unit?: Unit }[] }
 );
 
-export function MovementForm({ locale, id, closeUrl, product, movement, page, suggestedNames }: MovementFormProps) {
+export function MovementForm({ locale, id, closeUrl, product, movement, page, suggestedProducts }: MovementFormProps) {
   const t = messages[locale];
   const [state, action, pending] = useActionState(movement ? changeMovement : createMovement, {});
   const [name, setName] = useState(product?.name ?? "");
   const [movementId] = useState(id);
   const [kind, setKind] = useState<string>(movement?.kind ?? "receipt");
-  const [unit, setUnit] = useState<Unit>(product?.unit ?? "pieces");
-  const [quantity, setQuantity] = useState(movement ? quantityField(movement.quantity, product?.unit) : "");
+  const [selectedUnit, setUnit] = useState<Unit | undefined>(movement?.entered?.unit);
+  const matchingProduct = suggestedProducts?.find((item) => productName(item.name)?.nameKey === productName(name)?.nameKey);
+  const existingUnit = product ? product.unit ?? "pieces" : matchingProduct ? matchingProduct.unit ?? "pieces" : undefined;
+  const chooseStockUnit = !existingUnit && Boolean(productName(name)) && kind === "receipt";
+  const [initialStockUnit, setInitialStockUnit] = useState<Unit | undefined>();
+  const unit = selectedUnit ?? existingUnit ?? "pieces";
+  const stockUnit = existingUnit ?? (chooseStockUnit ? initialStockUnit : undefined);
+  const [quantity, setQuantity] = useState(movement
+    ? quantityField(movement.entered?.quantity ?? movement.quantity, movement.entered?.unit ?? product?.unit) : "");
+
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (pending) return;
+    const form = new FormData(event.currentTarget);
+    startTransition(() => action(form));
+  }
 
   return (
-    <form action={action} className="account-panel worker-form" aria-busy={pending}>
+    <form action={action} onSubmit={submit} className="account-panel worker-form" aria-busy={pending}>
       {movement && product && <TargetFields id={product._id} revision={product.revision} page={page} />}
       <input type="hidden" name="movementId" value={movementId} />
       {movement && <input type="hidden" name="operation" value="update" />}
       <div className="setting-row">
         <label htmlFor="movement-product">{t.productName}</label>
-        <input id="movement-product" name="name" value={name} onChange={(event) => setName(event.target.value)}
-          list={suggestedNames?.length ? "movement-product-names" : undefined} readOnly={Boolean(movement)} required maxLength={120} />
-        {suggestedNames?.length ? (
-          <datalist id="movement-product-names">{suggestedNames.map((value) => <option key={value} value={value} />)}</datalist>
+        <input id="movement-product" name="name" value={name} onChange={(event) => { setName(event.target.value); setUnit(undefined); setInitialStockUnit(undefined); }}
+          list={suggestedProducts?.length ? "movement-product-names" : undefined} readOnly={Boolean(product)} required maxLength={120} />
+        {suggestedProducts?.length ? (
+          <datalist id="movement-product-names">{suggestedProducts.map(({ name }) => <option key={name} value={name} />)}</datalist>
         ) : null}
       </div>
       <div className="setting-row">
@@ -106,15 +121,25 @@ export function MovementForm({ locale, id, closeUrl, product, movement, page, su
       </div>
       <div className="setting-row">
         <label htmlFor="movement-unit">{t.unit}</label>
-        {movement ? <input id="movement-unit" value={t[unit]} readOnly />
-          : <Dropdown id="movement-unit" name="unit" value={unit} onChange={(value) => setUnit(value as Unit)}
-            options={units.map((value) => ({ value, label: t[value] }))} />}
+        <Dropdown id="movement-unit" name="unit" value={unit} onChange={(value) => setUnit(value as Unit)}
+          options={units.map((value) => ({ value, label: t[value] }))} />
       </div>
       <div className="setting-row">
         <label htmlFor="movement-quantity">{t.quantity}</label>
         <input id="movement-quantity" type="number" name="quantity" value={quantity}
           onChange={(event) => setQuantity(event.target.value)} min={unit === "pieces" ? 1 : 0.001} max={1000000} step={unit === "pieces" ? 1 : 0.001} required />
       </div>
+      {chooseStockUnit && <div className="setting-row">
+        <label htmlFor="initial-stock-unit">{t.stockUnit}</label>
+        <Dropdown id="initial-stock-unit" value={initialStockUnit ?? unit} onChange={(value) => setInitialStockUnit(value as Unit)}
+          options={units.map((value) => ({ value, label: t[value] }))} />
+      </div>}
+      {stockUnit && unit !== stockUnit && <div className="setting-row" key={`${name}-${unit}-${stockUnit}`}>
+        <span className="worker-label">{t.convertToStock}</span>
+        <ConversionField locale={locale} unit={unit} stockUnit={stockUnit} quantity={parseQuantity(quantity, unit)}
+          initial={movement?.entered?.unit === unit ? movement.entered.factor : undefined} />
+      </div>}
+      {kind === "issue" && <DestinationFields locale={locale} initial={movement?.destination} />}
       {state.error && <p className="form-error worker-form-error" role="alert">{t[state.error]}</p>}
       <div className="account-actions">
         {movement && product && <Link href={productUrl(product._id, `delete-${movement.id}`, page)} replace scroll={false}

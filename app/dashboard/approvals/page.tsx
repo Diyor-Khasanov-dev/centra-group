@@ -1,3 +1,5 @@
+import Link from "next/link";
+import { requestsUrl } from "@/lib/warehouse-requests";
 import { approvals } from "@/lib/approval-data";
 import { getLocale } from "@/lib/locale";
 import { messages } from "@/lib/messages";
@@ -26,8 +28,9 @@ export default async function ApprovalsPage() {
         {[...pending, ...recent].map((request) => (
           <article key={request._id} className="finance-card approval-card">
             <div>
-              <h2>{request.title}</h2>
-              <p className="field-help">{request.scope === "finance" ? t.finance : request.scope === "supply" ? t.supply : t.warehouse} · {request.operation === "edit" ? t.edit : t.approvalDelete} · {request.actorName}</p>
+              <h2>{request.scope === "request" && request.status === "pending"
+                ? <Link className="text-link" href={requestsUrl(1, request.id)}>{request.title}</Link> : request.title}</h2>
+              <p className="field-help">{request.scope === "finance" ? t.finance : request.scope === "supply" ? t.supply : request.scope === "request" ? t.requests : t.warehouse} · {request.operation === "edit" ? t.edit : t.approvalDelete} · {request.actorName}</p>
               <p className="field-help">{date.format(request.requestedAt)}</p>
             </div>
             {request.status === "pending" ? (

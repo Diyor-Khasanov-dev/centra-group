@@ -11,12 +11,14 @@ import { quantityField } from "@/lib/quantity";
 import { isWarehouseId, warehousePath } from "@/lib/warehouse";
 import { requireSupplier, supplyExpenses } from "@/lib/supply-data";
 import { supplyPath } from "@/lib/supply";
+import { activeRequest, warehouseRequests } from "@/lib/request-data";
+import { requestsPath } from "@/lib/warehouse-requests";
 import { requireDirector } from "@/lib/worker-data";
 
 type RequestState = { error?: MessageKey; submitted?: boolean };
 
 export async function requestApproval(target: ApprovalTarget): Promise<RequestState> {
-  if (!target || !["finance", "supply", "product", "movement"].includes(target.scope) ||
+  if (!target || !["finance", "supply", "product", "movement", "request"].includes(target.scope) ||
     !["edit", "delete"].includes(target.operation) || !isWarehouseId(target.id) ||
     !Number.isSafeInteger(target.revision) || target.revision < 0) return { error: "checkFields" };
 
@@ -32,6 +34,10 @@ export async function requestApproval(target: ApprovalTarget): Promise<RequestSt
         _id: target.id, revision: target.revision, supplierId: account._id, deletedAt: { $exists: false },
       }, { projection: { number: 1, product: 1 } });
       title = expense ? `#${expense.number} · ${expense.product}` : undefined;
+    } else if (target.scope === "request") {
+      const request = await warehouseRequests().findOne({ _id: target.id, revision: target.revision, ...activeRequest },
+        { projection: { product: 1 } });
+      title = request?.product;
     } else {
       const id = target.scope === "product" ? target.id : target.productId;
       if (!id || !isWarehouseId(id)) return { error: "checkFields" };
@@ -58,7 +64,8 @@ export async function requestApproval(target: ApprovalTarget): Promise<RequestSt
     return { error: "saveError" };
   }
   revalidatePath(approvalsPath);
-  revalidatePath(target.scope === "finance" ? financePath : target.scope === "supply" ? supplyPath : warehousePath, "layout");
+  if (target.scope === "request") revalidatePath(requestsPath);
+  else revalidatePath(target.scope === "finance" ? financePath : target.scope === "supply" ? supplyPath : warehousePath, "layout");
   return { submitted: true };
 }
 

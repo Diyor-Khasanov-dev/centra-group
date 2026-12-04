@@ -81,7 +81,7 @@ export default async function WarehousePage({ searchParams }: PageProps<"/dashbo
       ) : <div className="workers-empty"><span className="workers-empty-icon"><PackageOpen aria-hidden="true" /></span><p>{view ? t.warehouseNoMatches : t.warehouseEmpty}</p></div>}
       {canEdit && (params.operation === "new" || params.item === "new") && (
         <RouteDialog title={t.addMovement} closeLabel={t.close} closeUrl={url} queryParam="operation" triggerId="movement-create" fallbackTriggerId="movement-create">
-          <MovementForm id={randomUUID()} locale={locale} closeUrl={url} suggestedNames={products.map(({ name }) => name)} />
+          <MovementForm id={randomUUID()} locale={locale} closeUrl={url} suggestedProducts={products.map(({ name, unit }) => ({ name, unit }))} />
         </RouteDialog>
       )}
     </section>
