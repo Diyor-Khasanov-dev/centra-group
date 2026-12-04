@@ -2,7 +2,7 @@ import "server-only";
 
 import ExcelJS from "exceljs";
 import { fromBuffer, type ZipFile, type Entry } from "yauzl";
-import { amountField, currencies, entryKinds, parseAmount, parseRate, rateField, paymentMethods } from "./finance";
+import { amountField, currencies, entryKinds, parseAmount, parseRate, rateField, paymentMethods, toUzsMinorUnits } from "./finance";
 import type { FinanceEntry } from "./finance-data";
 import { messages, type Locale } from "./messages";
 import { isEmploymentDate } from "./workers";
@@ -16,7 +16,35 @@ function localizedHeaders(locale: Locale, rateHeader?: string) {
   return [t.entryName, t.amount, t.currency, t.date, t.entryKind, t.paymentMethod, ...(rateHeader ? [t.counterparty, rateHeader] : [])];
 }
 
-export async function makeWorkbook(entries: FinanceEntry[], locale: Locale) {
+function totalHeaders(locale: Locale) {
+  const t = messages[locale];
+  return [t.totalIncome, t.totalExpense, t.totalBalance].map((label) => `${label} (UZS)`);
+}
+
+export function excelMoney(minor: bigint) {
+  const abs = minor < BigInt(0) ? -minor : minor;
+  const value = (minor < BigInt(0) ? "-" : "") + amountField(abs.toString());
+  // Excel keeps at most 15 significant decimal digits in a numeric cell.
+  return abs < BigInt("1000000000000000") ? Number(value) : value;
+}
+
+function exportTotals(entries: FinanceEntry[]) {
+  const totals = { income: BigInt(0), expense: BigInt(0) };
+  const missing = { income: false, expense: false };
+  for (const { amount, currency, kind, usdRate } of entries) {
+    const minor = BigInt(amount);
+    if (currency === "UZS") totals[kind] += minor;
+    else if (usdRate !== null) totals[kind] += toUzsMinorUnits(minor, usdRate);
+    else missing[kind] = true;
+  }
+  return [
+    missing.income ? "—" : excelMoney(totals.income),
+    missing.expense ? "—" : excelMoney(totals.expense),
+    missing.income || missing.expense ? "—" : excelMoney(totals.income - totals.expense),
+  ];
+}
+
+export async function makeWorkbook(entries: FinanceEntry[], locale: Locale, template: boolean) {
   const book = new ExcelJS.Workbook();
   const sheet = book.addWorksheet("Transactions");
   sheet.addRow(localizedHeaders(locale, messages[locale].usdRate));
@@ -28,6 +56,14 @@ export async function makeWorkbook(entries: FinanceEntry[], locale: Locale) {
   for (const entry of entries) {
     sheet.addRow([entry.name, Number(amountField(entry.amount)), entry.currency, entry.date, entry.kind, entry.method,
       entry.counterparty ?? "", entry.usdRate ? Number(rateField(entry.usdRate)) : ""]);
+  }
+  if (!template) {
+    sheet.addRow([]);
+    const labels = sheet.addRow(totalHeaders(locale));
+    labels.font = { bold: true };
+    const sums = sheet.addRow(exportTotals(entries));
+    sums.font = { bold: true };
+    for (let column = 1; column <= 3; column++) sums.getCell(column).numFmt = "#,##0.00";
   }
   return book.xlsx.writeBuffer();
 }
@@ -79,12 +115,24 @@ export async function readWorkbook(bytes: Buffer) {
   ];
   const columns = sheet && formats.find((format) => sheet.actualColumnCount === format.length &&
     format.every((name, index) => sheet.getRow(1).getCell(index + 1).value === name));
-  if (!sheet || book.worksheets.length !== 1 || !columns || sheet.rowCount > excelRows + 1) {
-    return { error: "excelFormat" as const };
-  }
+  if (!sheet || book.worksheets.length !== 1 || !columns) return { error: "excelFormat" as const };
 
+  let lastDataRow = sheet.rowCount;
+  if (sheet.rowCount >= 4) {
+    const label = sheet.getRow(sheet.rowCount - 1);
+    const total = sheet.getRow(sheet.rowCount);
+    const headerMatches = (["ru", "uz"] as const).some((locale) =>
+      totalHeaders(locale).every((value, i) => label.getCell(i + 1).value === value));
+    const validValues = [1, 2, 3].every((i) => {
+      const value = total.getCell(i).value;
+      return typeof value === "number" || (typeof value === "string" && (value === "—" || /^-?\d+\.\d{2}$/.test(value)));
+    });
+    if (headerMatches && validValues && label.actualCellCount === 3 && total.actualCellCount === 3 &&
+        sheet.getRow(sheet.rowCount - 2).actualCellCount === 0) lastDataRow -= 3;
+  }
+  if (lastDataRow > excelRows + 1) return { error: "excelFormat" as const };
   const entries = [];
-  for (let line = 2; line <= sheet.rowCount; line++) {
+  for (let line = 2; line <= lastDataRow; line++) {
     const cells = columns.map((_, i) => sheet.getRow(line).getCell(i + 1).value);
     if (cells.every((value) => value === null || value === "")) continue;
     const [rawName, rawAmount, rawCurrency, rawDate, rawKind, rawMethod, rawCounterparty, rawRate] = cells;

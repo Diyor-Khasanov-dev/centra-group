@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { approvalId, approvals } from "@/lib/approval-data";
 import { approvalsPath, type ApprovalTarget } from "@/lib/approvals";
-import { requireAccountant, financeEntries, financeVisible } from "@/lib/finance-data";
+import { requireAccountant, financeEntries, financeEditable } from "@/lib/finance-data";
 import { financePath } from "@/lib/finance";
 import type { MessageKey } from "@/lib/messages";
 import { requireWarehouseman, warehouseProducts } from "@/lib/warehouse-data";
@@ -13,27 +13,33 @@ import { requireSupplier, supplyExpenses } from "@/lib/supply-data";
 import { supplyPath } from "@/lib/supply";
 import { activeRequest, warehouseRequests } from "@/lib/request-data";
 import { requestsPath } from "@/lib/warehouse-requests";
+import { activeDebt, debts } from "@/lib/debt-data";
+import { debtsPath } from "@/lib/debts";
 import { requireDirector } from "@/lib/worker-data";
 
 type RequestState = { error?: MessageKey; submitted?: boolean };
 
 export async function requestApproval(target: ApprovalTarget): Promise<RequestState> {
-  if (!target || !["finance", "supply", "product", "movement", "request"].includes(target.scope) ||
+  if (!target || !["finance", "supply", "product", "movement", "request", "debt"].includes(target.scope) ||
     !["edit", "delete"].includes(target.operation) || !isWarehouseId(target.id) ||
     !Number.isSafeInteger(target.revision) || target.revision < 0) return { error: "checkFields" };
 
-  const account = target.scope === "finance" ? await requireAccountant()
+  const account = (target.scope === "finance" || target.scope === "debt") ? await requireAccountant()
     : target.scope === "supply" ? await requireSupplier() : await requireWarehouseman();
   try {
     let title: string | undefined;
     if (target.scope === "finance") {
-      const entry = await financeEntries().findOne({ _id: target.id, revision: target.revision, ...financeVisible }, { projection: { name: 1 } });
+      const entry = await financeEntries().findOne({ _id: target.id, revision: target.revision, ...financeEditable }, { projection: { name: 1 } });
       title = entry?.name;
     } else if (target.scope === "supply") {
       const expense = await supplyExpenses().findOne({
         _id: target.id, revision: target.revision, supplierId: account._id, deletedAt: { $exists: false },
       }, { projection: { number: 1, product: 1 } });
       title = expense ? `#${expense.number} · ${expense.product}` : undefined;
+    } else if (target.scope === "debt") {
+      const debt = await debts().findOne({ _id: target.id, revision: target.revision, ...activeDebt },
+        { projection: { purpose: 1, creditor: 1 } });
+      title = debt ? `${debt.purpose} · ${debt.creditor}` : undefined;
     } else if (target.scope === "request") {
       const request = await warehouseRequests().findOne({ _id: target.id, revision: target.revision, ...activeRequest },
         { projection: { product: 1 } });
@@ -65,6 +71,7 @@ export async function requestApproval(target: ApprovalTarget): Promise<RequestSt
   }
   revalidatePath(approvalsPath);
   if (target.scope === "request") revalidatePath(requestsPath);
+  else if (target.scope === "debt") revalidatePath(debtsPath);
   else revalidatePath(target.scope === "finance" ? financePath : target.scope === "supply" ? supplyPath : warehousePath, "layout");
   return { submitted: true };
 }

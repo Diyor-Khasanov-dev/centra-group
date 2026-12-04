@@ -6,12 +6,13 @@ import { getDatabase } from "./database";
 type Actor = { fullName?: string; username?: string; role: "accountant" | "supplier" | "warehouseman" | "director" };
 
 export type Activity = {
-  area: "finance" | "warehouse";
-  change: "activityCreated" | "activityEdited" | "activityDeleted" | "activityImported" | "activityReceived" | "activityReversed" | "activityMinimumRequired";
+  area: "finance" | "warehouse" | "debts";
+  change: "activityCreated" | "activityEdited" | "activityDeleted" | "activityImported" | "activityReceived" | "activityReversed" | "activityMinimumRequired" | "activityDebtPaid";
   title: string;
   actorName?: string;
   actorRole: Actor["role"];
   productId?: string;
+  debtId?: string;
   count?: number;
   createdAt: Date;
   readAt?: Date;

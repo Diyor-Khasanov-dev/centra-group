@@ -1,3 +1,4 @@
+import { debtUrl } from "@/lib/debts";
 import { ArrowDownLeft, ArrowRight, ArrowUpRight, ClipboardCheck, Clock3, Download, Plus, Truck, Upload, WalletCards, Warehouse } from "lucide-react";
 import Link from "next/link";
 import { financeTotals, getLegacyUsdRate, listFinance } from "@/lib/finance-data";
@@ -56,7 +57,7 @@ export async function AccountantOverview({ locale, name }: { locale: Locale; nam
           <header><h2 id="overview-entries">{t.recentFinance}</h2><Link href={financePath}>{t.finance}<ArrowRight size={16} aria-hidden="true" /></Link></header>
           {entries.length ? <ul className="overview-rows">
             {entries.slice(0, 5).map((entry) => (
-              <li key={entry._id}><Link href={`${financePath}?entry=${encodeURIComponent(entry._id)}`}>
+              <li key={entry._id}><Link href={entry.debtId ? debtUrl(undefined, entry.debtId) : `${financePath}?entry=${encodeURIComponent(entry._id)}`}>
                 <div><strong>{entry.name}</strong><span>{date.format(new Date(entry.date))} · {t[entry.kind]}</span></div>
                 <div className="overview-row-value"><strong>{entry.kind === "expense" ? "−" : "+"}{money(BigInt(entry.amount), entry.currency)}</strong></div>
               </Link></li>

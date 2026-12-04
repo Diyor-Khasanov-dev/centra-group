@@ -6,7 +6,7 @@ import { approvedMutation } from "@/lib/approval-data";
 import { Decimal128, MongoServerError } from "mongodb";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { financeEntries, financeVisible, requireAccountant } from "@/lib/finance-data";
+import { financeEditable, financeEntries, requireAccountant } from "@/lib/finance-data";
 import { currencies, entryKinds, financePath, financeUrl, parseAmount, parseFinanceQuery, parseRate, paymentMethods } from "@/lib/finance";
 import type { MessageKey } from "@/lib/messages";
 import { isEmploymentDate } from "@/lib/workers";
@@ -29,7 +29,7 @@ function target(form: FormData) {
   const id = text(form, "id");
   const revision = text(form, "revision");
   if (!/^[0-9a-f-]{36}$/.test(id) || !/^\d{1,12}$/.test(revision)) return null;
-  return { _id: id, revision: Number(revision), ...financeVisible };
+  return { _id: id, revision: Number(revision), ...financeEditable };
 }
 
 export async function saveEntry(_previous: State, form: FormData): Promise<State> {
@@ -72,7 +72,7 @@ export async function saveEntry(_previous: State, form: FormData): Promise<State
     }
   } catch (error) {
     if (!editing && error instanceof MongoServerError && error.code === 11000) {
-      const retry = await entries.findOne({ _id: id, revision: 0, createdBy: session._id, name, amount, currency, counterparty, usdRate, date, kind, method, ...financeVisible });
+      const retry = await entries.findOne({ _id: id, revision: 0, createdBy: session._id, name, amount, currency, counterparty, usdRate, date, kind, method, ...financeEditable });
       if (!retry) return { error: "financeChanged" };
     } else {
       console.error("Finance save failed", error instanceof Error ? error.name : "Unknown error");

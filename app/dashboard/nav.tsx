@@ -1,16 +1,17 @@
 "use client";
 
-import { Bell, ClipboardCheck, ClipboardList, Truck, LayoutDashboard, LogOut, PanelLeftClose, UserRound, UsersRound, WalletCards, Warehouse } from "lucide-react";
+import { Bell, ClipboardCheck, Ellipsis, HandCoins, ClipboardList, Truck, LayoutDashboard, LogOut, PanelLeftClose, UserRound, UsersRound, WalletCards, Warehouse } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useActionState, useState, type CSSProperties } from "react";
+import { useActionState, useRef, useState, type CSSProperties } from "react";
 import { WorkerProfile } from "./worker-profile";
 import { ApprovalBadge } from "./approvals/badge";
 import { approvalsPath } from "@/lib/approvals";
 import { signOut } from "./sign-out";
 
 import { messages, type Locale } from "@/lib/messages";
+import { debtsPath } from "@/lib/debts";
 import { canViewFinance, financePath } from "@/lib/finance";
 import { requestsPath } from "@/lib/warehouse-requests";
 import { canViewWarehouse, warehousePath } from "@/lib/warehouse";
@@ -22,6 +23,7 @@ const notificationsPath = "/dashboard/notifications";
 const destinations = [
   { href: "/dashboard", label: "dashboard", icon: LayoutDashboard },
   { href: financePath, label: "finance", icon: WalletCards },
+  { href: debtsPath, label: "debts", icon: HandCoins },
   { href: warehousePath, label: "warehouse", icon: Warehouse },
   { href: supplyPath, label: "supply", icon: Truck },
   { href: requestsPath, label: "requests", icon: ClipboardList },
@@ -47,14 +49,20 @@ export function DashboardShell({ children, locale, role, fullName, languageSwitc
   const links = destinations.filter(({ label }) => {
     if (label === "dashboard") return role !== "director";
     if (label === "workers" || label === "approvals") return role === "director";
-    if (label === "finance") return canViewFinance(role);
+    if (label === "finance" || label === "debts") return canViewFinance(role);
     if (label === "warehouse") return canViewWarehouse(role);
     return true;
   });
   const mobileInTopbar = (href: string) => role === "director" && href === requestsPath;
-  const mobileLinks = links.filter(({ href }) => !mobileInTopbar(href));
-  const sideSlots = mobileLinks.length === 3 ? [2, 4] : [1, 2, 4, 5];
+  const overflow = links.filter(({ label }) =>
+    (role === "director" && (label === "workers" || label === "supply")) ||
+    (role === "accountant" && (label === "supply" || label === "requests")));
+  const mobileHidden = (href: string) => mobileInTopbar(href) || overflow.some((item) => item.href === href);
+  const mobileLinks = links.filter(({ href }) => !mobileHidden(href));
+  const mobileLinkCount = mobileLinks.length + Number(overflow.length > 0);
+  const sideSlots = mobileLinkCount === 3 ? [2, 4] : [1, 2, 4, 5];
   const secondary = mobileLinks.filter(({ href }) => href !== primary);
+  const more = useRef<HTMLDetailsElement>(null);
   const SectionIcon = pathname === notificationsPath ? Bell
     : pathname.startsWith("/dashboard/settings") ? UserRound : currentDestination?.icon ?? LayoutDashboard;
   const [collapsed, setCollapsed] = useState(false);
@@ -90,7 +98,7 @@ export function DashboardShell({ children, locale, role, fullName, languageSwitc
             title={t.signOut} aria-label={t.signOut}><LogOut size={18} aria-hidden="true" /></button>
         </div>
       </header>
-      <aside className="dashboard-sidebar" data-link-count={mobileLinks.length} aria-label={t.sidebar}>
+      <aside className="dashboard-sidebar" data-link-count={mobileLinkCount} aria-label={t.sidebar}>
         <div className="sidebar-header">
           <Link href={role === "director" ? financePath : "/dashboard"} aria-label={t.home} className="brand sidebar-brand">
             <Image src="/brand/dargoh-wordmark.svg" className="sidebar-wordmark" alt="" width={145} height={42} />
@@ -106,7 +114,7 @@ export function DashboardShell({ children, locale, role, fullName, languageSwitc
         <div id="sidebar-menu" className="sidebar-menu">
           <nav className="dashboard-nav" aria-label={t.dashboard}>
             {links.map(({ href, label, icon: Icon }) => (
-              <Link key={href} href={href} aria-label={t[label]} title={t[label]} data-primary={href === primary} data-mobile-hidden={mobileInTopbar(href)}
+              <Link key={href} href={href} aria-label={t[label]} title={t[label]} data-primary={href === primary} data-mobile-hidden={mobileHidden(href)}
                 style={{ "--mobile-slot": href === primary ? 3 : sideSlots[secondary.findIndex((link) => link.href === href)] } as CSSProperties}
                 aria-current={currentDestination?.href === href ? "page" : undefined}
                 aria-describedby={label === "approvals" ? "director-approval-count" : undefined}>
@@ -117,6 +125,27 @@ export function DashboardShell({ children, locale, role, fullName, languageSwitc
                 <span className="sidebar-label">{t[label]}</span>
               </Link>
             ))}
+            {overflow.length > 0 && <details className="mobile-nav-more" ref={more}
+              onBlur={(event) => {
+                if (!event.currentTarget.contains(event.relatedTarget)) event.currentTarget.open = false;
+              }}
+              onKeyDown={(event) => {
+                if (event.key === "Escape" && event.currentTarget.open) {
+                  event.currentTarget.open = false;
+                  event.currentTarget.querySelector("summary")?.focus();
+                }
+              }}>
+              <summary data-active={overflow.some(({ href }) => currentDestination?.href === href)}>
+                <Ellipsis size={18} aria-hidden="true" />{t.moreNavigation}
+              </summary>
+              <div className="mobile-nav-more-links">
+                {overflow.map(({ href, label, icon: Icon }) => <Link key={href} href={href}
+                  aria-current={currentDestination?.href === href ? "page" : undefined}
+                  onClick={() => { if (more.current) more.current.open = false; }}>
+                  <Icon aria-hidden="true" />{t[label]}
+                </Link>)}
+              </div>
+            </details>}
           </nav>
           <div className="sidebar-footer">
             <form id="dashboard-sign-out" action={action}>
