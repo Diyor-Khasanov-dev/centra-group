@@ -1039,3 +1039,5 @@ button:disabled { cursor: wait; opacity: .75; }
   border-bottom: 1px solid var(--line-soft);
   overflow-wrap: anywhere;
 }
+
+.worker-status[data-status="minimumPending"] { background: var(--gold-soft); color: var(--gold-ink); }

@@ -45,8 +45,8 @@ export default async function Notifications({ searchParams }: PageProps<"/dashbo
           </div>
           <div className="activity-event-meta">
             <time dateTime={event.createdAt.toISOString()} className="field-help">{date.format(event.createdAt)}</time>
-            <Link className="text-link" href={event.area === "finance" ? financePath : event.productId ? productUrl(event.productId) : warehousePath}>
-              {t[event.area]}
+            <Link className="text-link" href={event.area === "finance" ? financePath : event.productId ? productUrl(event.productId, event.change === "activityMinimumRequired" ? "minimum" : undefined) : warehousePath}>
+              {event.change === "activityMinimumRequired" ? t.setMinimum : t[event.area]}
             </Link>
           </div>
         </li>)}

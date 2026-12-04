@@ -185,7 +185,7 @@ export async function verifySupply(_previous: State, form: FormData): Promise<St
       }, { session });
       if (!updated.matchedCount) throw new Error("Supply changed during receipt");
       await recordActivity(actor, {
-        area: "warehouse", change: "activityReceived", title: result.name, productId: result.productId,
+        area: "warehouse", change: result.created ? "activityMinimumRequired" : "activityReceived", title: result.name, productId: result.productId,
       }, session);
     });
     if (error) return { error };

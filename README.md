@@ -43,13 +43,13 @@ Sign in as `director` at http://localhost:3000. Remove `DIRECTOR_PASSWORD` from 
 
 | Role | Landing page and access |
 | --- | --- |
-| Director | Finance, read-only operational views, staff account management, approval decisions, activity notifications, and personal settings. |
+| Director | Finance, operational views, warehouse minimum-stock settings, staff account management, approval decisions, activity notifications, and personal settings. |
 | Accountant | Monthly finance summary and recent entries. Records finance operations, imports and exports the ledger, views supply and stock, and exports the warehouse workbook. |
 | Warehouseman | Stock overview and movements. Records receipts and issues and confirms assigned supplies. |
 | Supplier | Receipt confirmation counts and recent purchases. Creates purchases with invoice images and sees only their own supplies. |
 
 - Finance accepts UZS and USD. USD entries carry their own rates. Reports convert to UZS and use Tashkent calendar periods. A legacy USD entry without a usable rate makes affected totals unavailable. Finance workbooks accept localized or legacy headers and support up to 1,000 rows and 512 KiB on import.
-- Product movements use kilograms, liters, or pieces. A first receipt creates the product. Stock cannot become negative at any point in movement history.
+- Product movements use kilograms, liters, or pieces. A first receipt creates the product and alerts the director to set its minimum. The warehouse has a pending-minimum view for the director. Existing numeric minimums remain in effect until the director changes them. The director can change only the minimum in Warehouse. Stock cannot become negative at any point in movement history.
 - A supplier submits a JPEG, PNG, or WebP invoice of up to 4 MB and assigns an active warehouseman. Verification posts one warehouse receipt and creates no Finance entry. Existing products must use the same unit. Approved edits or deletions reverse a linked receipt when stock history permits. Historical verified supplies are never automatically backfilled.
 - Edits and deletions require director approval for the specific worker, operation, record, and revision. A successful mutation consumes its approval. The director manages worker accounts directly. Deleting a worker revokes access and preserves operational records. Reassign pending supplies through the supplier edit and approval flow if their warehouse recipient leaves. The director’s feed shows committed finance and stock events.
 
