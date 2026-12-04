@@ -1099,3 +1099,25 @@ button:disabled { cursor: wait; opacity: .75; }
     font-size: .83rem; text-align: start;
   }
 }
+
+.payment-filters {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: .65rem;
+  margin-bottom: 1rem;
+  padding: .75rem;
+  border: 1px solid var(--line-soft);
+  border-radius: .85rem;
+  background: var(--surface);
+}
+.payment-filters .field, .payment-filters input { min-width: 0; }
+.payment-filter-actions { display: flex; flex-wrap: wrap; gap: .45rem; align-items: end; }
+.payment-reminders { margin-bottom: 1rem; }
+@media (max-width: 44rem) {
+  .payment-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .payment-filters > :first-child, .payment-filter-actions { grid-column: 1 / -1; }
+}
+
+@media (max-width: 26rem) {
+  .payment-filters label:has(input[type="date"]) { grid-column: 1 / -1; }
+}
