@@ -3,10 +3,12 @@
 import { Decimal128, MongoServerError } from "mongodb";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { recordActivity } from "@/lib/activity";
+import { databaseTransaction } from "@/lib/database";
 import { activePayments, futurePayments } from "@/lib/future-payment-data";
 import { futurePaymentsPath, parsePaymentQuery, paymentUrl, type PaymentQuery } from "@/lib/future-payments";
-import { parseAmount } from "@/lib/finance";
-import { requireAccountant } from "@/lib/finance-data";
+import { financePath, parseAmount, paymentMethods } from "@/lib/finance";
+import { financeEntries, requireAccountant } from "@/lib/finance-data";
 import type { MessageKey } from "@/lib/messages";
 import { isWarehouseId } from "@/lib/warehouse";
 import { employmentToday, isEmploymentDate } from "@/lib/workers";
@@ -21,6 +23,8 @@ function text(form: FormData, key: string) {
 function complete(query: PaymentQuery, id?: string): never {
   revalidatePath(futurePaymentsPath);
   revalidatePath("/dashboard/notifications");
+  revalidatePath(financePath);
+  revalidatePath("/dashboard");
   redirect(paymentUrl(parsePaymentQuery({ ...query, page: String(query.page) }), id));
 }
 
@@ -33,17 +37,18 @@ export async function saveFuturePayment(query: PaymentQuery, _previous: State, f
   const payee = text(form, "payee");
   const category = text(form, "category");
   const dueDate = text(form, "dueDate");
+  const method = paymentMethods.find((candidate) => candidate === form.get("method"));
   const amount = parseAmount(text(form, "amount"));
-  if (!isWarehouseId(id) || (editing && !/^\d{1,12}$/.test(rawRevision)) || !isEmploymentDate(dueDate) ||
+  if (!isWarehouseId(id) || (editing && !/^\d{1,12}$/.test(rawRevision)) || !isEmploymentDate(dueDate) || !method ||
       !purpose || purpose.length > 120 || !payee || payee.length > 120 || !category || category.length > 80) return { error: "checkFields" };
   if (amount === null) return { error: "invalidAmount" };
 
-  const fields = { purpose, payee, category, dueDate, amount: Decimal128.fromString(amount.toString()) };
+  const fields = { purpose, payee, category, dueDate, method, amount: Decimal128.fromString(amount.toString()) };
   const identity = { _id: id, owner: actor._id, ...activePayments };
   const now = new Date();
   try {
     if (editing) {
-      const update = await futurePayments().updateOne({ ...identity, revision: Number(rawRevision) }, {
+      const update = await futurePayments().updateOne({ ...identity, revision: Number(rawRevision), postedToFinance: { $exists: false } }, {
         $set: { ...fields, updatedAt: now }, $inc: { revision: 1 },
       });
       if (!update.matchedCount) return { error: "paymentChanged" };
@@ -68,14 +73,39 @@ export async function manageFuturePayment(query: PaymentQuery, operation: "regis
   if (!isWarehouseId(id) || !/^\d{1,12}$/.test(revision) || !["register", "delete"].includes(operation)) return { error: "checkFields" };
 
   const registeredDate = text(form, "registeredDate");
-  if (operation === "register" && (!isEmploymentDate(registeredDate) || registeredDate > employmentToday())) return { error: "checkFields" };
+  const method = paymentMethods.find((candidate) => candidate === form.get("method"));
+  if (operation === "register" && (!isEmploymentDate(registeredDate) || registeredDate > employmentToday() || !method)) {
+    return { error: "checkFields" };
+  }
   const now = new Date();
+  const identity = { _id: id, owner: actor._id, ...activePayments };
+  const target = { ...identity, revision: Number(revision), postedToFinance: { $exists: false } };
   try {
-    const result = await futurePayments().updateOne({
-      _id: id, owner: actor._id, revision: Number(revision), ...activePayments,
-      ...(operation === "register" ? { registeredDate: { $exists: false } } : {}),
-    }, { $set: { updatedAt: now, ...(operation === "delete" ? { deletedAt: now } : { registeredDate }) }, $inc: { revision: 1 } });
-    if (!result.matchedCount) return { error: "paymentChanged" };
+    if (operation === "delete") {
+      const result = await futurePayments().updateOne(target, {
+        $set: { deletedAt: now, updatedAt: now }, $inc: { revision: 1 },
+      });
+      if (!result.matchedCount) return { error: "paymentChanged" };
+    } else if (method) {
+      const saved = await databaseTransaction(async (session) => {
+        const payment = await futurePayments().findOneAndUpdate({ ...target, registeredDate: { $exists: false } }, {
+          $set: { registeredDate, method, postedToFinance: true, updatedAt: now }, $inc: { revision: 1 },
+        }, { session });
+        if (!payment) {
+          return Boolean(await futurePayments().findOne({
+            ...identity, revision: Number(revision) + 1, registeredDate, method, postedToFinance: true,
+          }, { session, projection: { _id: 1 } }));
+        }
+        await financeEntries().insertOne({
+          _id: id, futurePaymentId: id, name: payment.purpose, counterparty: payment.payee, amount: payment.amount,
+          currency: "UZS", kind: "expense", method, date: registeredDate, revision: 0,
+          createdAt: now, updatedAt: now, createdBy: actor._id, updatedBy: actor._id,
+        }, { session });
+        await recordActivity(actor, { area: "finance", change: "activityCreated", title: payment.purpose }, session);
+        return true;
+      });
+      if (!saved) return { error: "paymentChanged" };
+    }
   } catch (error) {
     console.error("Future payment update failed", error instanceof Error ? error.name : "Unknown error");
     return { error: "saveError" };

@@ -3,6 +3,7 @@ import { ArrowDownLeft, ArrowUpRight, ChevronRight, Download, Plus, Upload, Wall
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { ApprovalGate } from "../approvals/approval-gate";
+import { paymentUrl } from "@/lib/future-payments";
 import { debtUrl } from "@/lib/debts";
 import { approvalStatus } from "@/lib/approval-data";
 import { RouteDialog } from "@/app/ui/route-dialog";
@@ -39,6 +40,7 @@ export default async function FinancePage({ searchParams }: PageProps<"/dashboar
     financeTotals(bounds, legacyUsdRate),
     selection && /^[0-9a-f-]{36}$/.test(selection) ? findFinance(selection, legacyUsdRate) : null,
   ]);
+  if (entry?.futurePaymentId) redirect(paymentUrl(undefined, entry.futurePaymentId));
   if (entry?.debtId) redirect(debtUrl(undefined, entry.debtId));
   if (selection && selection !== "new" && !importOpen && !entry) redirect(closeUrl);
   const editTarget = entry ? { scope: "finance" as const, id: entry._id, revision: entry.revision, operation: "edit" as const } : null;
@@ -123,7 +125,10 @@ export default async function FinancePage({ searchParams }: PageProps<"/dashboar
                 {entries.slice(0, pageSize).map((item) => (
                   <tr key={item._id} role="row">
                     <th scope="row" role="rowheader">
-                      {item.debtId ? <>
+                      {item.futurePaymentId ? <>
+                        <Link href={paymentUrl(undefined, item.futurePaymentId)} className="worker-name-link">{item.name}</Link>
+                        <small className="field-help finance-entry-rate">{t.futurePayments}</small>
+                      </> : item.debtId ? <>
                         <Link href={debtUrl(undefined, item.debtId)} className="worker-name-link">{item.name}</Link>
                         <small className="field-help finance-entry-rate">{t.activityDebtPaid}</small>
                       </> : canEdit ? <Link id={`finance-trigger-${item._id}`} href={financeUrl(query, item._id)} scroll={false} className="worker-name-link">

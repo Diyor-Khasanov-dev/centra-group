@@ -22,7 +22,7 @@ export async function GET(request: Request) {
     { header: t.paymentPurpose, width: 38 }, { header: t.paymentPayee, width: 28 },
     { header: t.paymentCategory, width: 22 }, { header: t.paymentDeadline, width: 18 },
     { header: `${t.amount} (UZS)`, width: 22, style: { numFmt: "#,##0.00" } },
-    { header: t.status, width: 18 }, { header: t.paymentActualDate, width: 20 },
+    { header: t.paymentMethod, width: 23 }, { header: t.status, width: 18 }, { header: t.paymentActualDate, width: 20 },
   ];
   const header = sheet.getRow(1);
   header.font = { bold: true };
@@ -33,7 +33,7 @@ export async function GET(request: Request) {
       for await (const payment of cursor) {
         if (output.destroyed || request.signal.aborted) break;
         sheet.addRow([payment.purpose, payment.payee, payment.category, payment.dueDate,
-          excelMoney(BigInt(payment.amount.toString())), t[paymentStatus(payment, today)], payment.registeredDate ?? ""]).commit();
+          excelMoney(BigInt(payment.amount.toString())), payment.method ? t[payment.method] : t.paymentMethodUnspecified, t[paymentStatus(payment, today)], payment.registeredDate ?? ""]).commit();
         if (output.writableNeedDrain) await new Promise<void>((resolve) => {
           const resume = () => { output.off("drain", resume); output.off("close", resume); resolve(); };
           output.once("drain", resume);
