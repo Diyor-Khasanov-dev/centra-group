@@ -30,6 +30,7 @@ export function PaymentFilters({ query, locale }: { query: PaymentQuery; locale:
       <label className="field">{t.dateTo}<input type="date" name="to" defaultValue={query.to} /></label>
       <label className="field">{t.paymentAmountFrom} (UZS)<input name="min" inputMode="decimal" defaultValue={query.min} maxLength={15} pattern="[0-9]{1,12}([.,][0-9]{1,2})?" /></label>
       <label className="field">{t.paymentAmountTo} (UZS)<input name="max" inputMode="decimal" defaultValue={query.max} maxLength={15} pattern="[0-9]{1,12}([.,][0-9]{1,2})?" /></label>
+      {query.order && <input type="hidden" name="order" value={query.order} />}
       <div className="payment-filter-actions">
         <button type="submit" className="button-primary">{t.apply}</button>
         {(query.q || query.category || query.status || query.method || query.from || query.to || query.min || query.max) &&

@@ -20,6 +20,7 @@ export function WorkerFilters({ locale, query }: { locale: Locale; query: Worker
         <input name="q" type="search" aria-label={t.searchWorkers} placeholder={t.searchWorkers}
           defaultValue={query.q} maxLength={80} />
       </div>
+      {query.order && <input type="hidden" name="order" value={query.order} />}
       <Dropdown name="role" label={t.role} value={role} onChange={setRole}
         options={[{ value: "all", label: t.allRoles }, ...workerRoles.map((value) => ({ value, label: t[value] }))]} />
       <Dropdown name="status" label={t.status} value={status} onChange={setStatus}

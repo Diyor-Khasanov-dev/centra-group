@@ -21,7 +21,7 @@ function field(form: FormData, name: string) {
 
 function returnQuery(form: FormData) {
   return parseWorkerQuery({
-    page: form.get("page"), q: form.get("q"), role: form.get("filterRole"), status: form.get("status"),
+    page: form.get("page"), q: form.get("q"), role: form.get("filterRole"), status: form.get("status"), order: form.get("order"),
   });
 }
 

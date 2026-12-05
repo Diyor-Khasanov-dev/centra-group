@@ -1,5 +1,8 @@
 export const messages = {
   ru: {
+    nameDescending: "По названию: Я–А", deadlineAscending: "Сначала ближайшие", deadlineDescending: "Сначала дальние",
+    allMovements: "Все движения", allSuppliesStatus: "Все статусы", invoiceAttached: "Прикреплён",
+
     futurePayments: "Будущие платежи", futurePaymentsDescription: "План платежей, сроки и даты фактической оплаты. Суммы в UZS.",
     paymentPurpose: "Назначение", paymentPayee: "Получатель платежа", paymentCategory: "Категория", paymentDeadline: "Срок оплаты",
     paymentPlanned: "Запланирован", paymentOverdue: "Просрочен", paymentRegistered: "Оплачен", paymentAllStatuses: "Все статусы",
@@ -24,7 +27,6 @@ export const messages = {
     debtPaymentAmount: "Сумма платежа", recentDebtPayments: "Последние платежи", activityDebtPaid: "Платёж по долгу",
     debtPaymentHelp: "Вся сумма платежа будет записана как расход, включая переплату.",
     confirmDebtDelete: "Удалить долг из списка? Ранее проведённые платежи останутся в финансах.",
-    debtExportLimit: "Выгрузка ограничена 1 000 долгами. Уточните поиск или выберите категорию.",
     archivedDebt: "Долг удалён из списка. Проведённые платежи сохранены в финансах.",
     moreNavigation: "Ещё",
 
@@ -96,7 +98,6 @@ export const messages = {
     excelFormat: "Не удалось прочитать файл. Используйте шаблон Excel и проверьте размер файла.",
     excelRow: "Проверьте данные в строке", excelDuplicate: "Эта подборка уже импортирована.",
     excelImported: "Добавлено операций", excelUnavailable: "Импорт временно недоступен. Операции не добавлены.",
-    excelLimit: "Для экспорта доступно до 1 000 операций. Сузьте диапазон дат или выберите фильтр.",
     finance: "Финансы", financeDescription: "Учитывайте поступления и расходы по наличным и переводам.",
     financePeriod: "Период итогов", financePeriodTotals: "Итоги за период", all: "Всё время",
     daily: "За день", weekly: "За неделю", monthly: "За месяц", filterEntries: "Фильтрация операций",
@@ -148,6 +149,9 @@ export const messages = {
     unavailable: "Страница недоступна", goHome: "На главную", retry: "Повторить",
   },
   uz: {
+    nameDescending: "Nomi bo‘yicha: Z–A", deadlineAscending: "Avval eng yaqin", deadlineDescending: "Avval eng uzoq",
+    allMovements: "Barcha harakatlar", allSuppliesStatus: "Barcha holatlar", invoiceAttached: "Biriktirilgan",
+
     futurePayments: "Kelgusi to‘lovlar", futurePaymentsDescription: "To‘lov rejalari, muddatlari va amaldagi to‘lov sanalari. Summalar UZSda.",
     paymentPurpose: "To‘lov maqsadi", paymentPayee: "To‘lov oluvchi", paymentCategory: "Toifa", paymentDeadline: "To‘lov muddati",
     paymentPlanned: "Rejalashtirilgan", paymentOverdue: "Muddati o‘tgan", paymentRegistered: "To‘langan", paymentAllStatuses: "Barcha holatlar",
@@ -172,7 +176,6 @@ export const messages = {
     debtPaymentAmount: "To‘lov summasi", recentDebtPayments: "So‘nggi to‘lovlar", activityDebtPaid: "Qarz bo‘yicha to‘lov",
     debtPaymentHelp: "To‘lovning to‘liq summasi, jumladan ortiqcha to‘lov, chiqim sifatida yoziladi.",
     confirmDebtDelete: "Qarz ro‘yxatdan o‘chirilsinmi? Avvalgi to‘lovlar moliyada saqlanadi.",
-    debtExportLimit: "Eksport chegarasi 1 000 ta qarz. Qidiruvni aniqlashtiring yoki toifa tanlang.",
     archivedDebt: "Qarz ro‘yxatdan o‘chirildi. O‘tkazilgan to‘lovlar moliyada saqlangan.",
     moreNavigation: "Yana",
 
@@ -244,7 +247,6 @@ export const messages = {
     excelFormat: "Faylni o‘qib bo‘lmadi. Excel shablonidan foydalaning va fayl hajmini tekshiring.",
     excelRow: "Quyidagi qatorni tekshiring", excelDuplicate: "Bu ma’lumotlar allaqachon import qilingan.",
     excelImported: "Qo‘shilgan operatsiyalar", excelUnavailable: "Import vaqtincha ishlamayapti. Operatsiyalar qo‘shilmadi.",
-    excelLimit: "Eksport qilish chegarasi 1 000 ta operatsiya. Sana oralig‘ini qisqartiring yoki filtr tanlang.",
     finance: "Moliya", financeDescription: "Naqd va o‘tkazma bo‘yicha tushum va xarajatlarni hisobga oling.",
     financePeriod: "Jami davri", financePeriodTotals: "Davr uchun jami", all: "Barcha davr",
     daily: "Kunlik", weekly: "Haftalik", monthly: "Oylik", filterEntries: "Operatsiyalarni Saralash",

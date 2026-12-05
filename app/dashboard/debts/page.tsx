@@ -1,3 +1,4 @@
+import { TableChoices } from "@/app/ui/table-controls";
 import { randomUUID } from "node:crypto";
 import { Download, Plus, Search, WalletCards } from "lucide-react";
 import Link from "next/link";
@@ -6,7 +7,7 @@ import { RouteDialog } from "@/app/ui/route-dialog";
 import type { ApprovalTarget } from "@/lib/approvals";
 import { approvalStatus } from "@/lib/approval-data";
 import { activeDebt, debtPayments, debts, listDebts } from "@/lib/debt-data";
-import { debtAmounts, debtStatuses, debtUrl, debtsPath, parseDebtQuery } from "@/lib/debts";
+import { debtAmounts, debtOrders, debtStatuses, debtUrl, debtsPath, parseDebtQuery } from "@/lib/debts";
 import { requireFinance } from "@/lib/finance-data";
 import { financeMoney } from "@/lib/finance";
 import { getLocale } from "@/lib/locale";
@@ -64,16 +65,17 @@ export default async function DebtsPage({ searchParams }: PageProps<"/dashboard/
     <section aria-labelledby="debts-heading">
       <header className="dashboard-heading workers-heading">
         <div><h1 id="debts-heading" tabIndex={-1}>{t.debts}</h1><p className="intro">{t.debtsDescription}</p></div>
-        {canEdit && <div className="finance-toolbar">
+        <div className="finance-toolbar">
           <a href={`${debtsPath}/excel${exportQuery ? `?${exportQuery}` : ""}`} className="button-link button-secondary">
             <Download size={17} aria-hidden="true" />{t.excelExport}
           </a>
-          <Link id="debt-new" href={debtUrl(query, "new")} scroll={false} className="button-link button-primary">
+          {canEdit && <Link id="debt-new" href={debtUrl(query, "new")} scroll={false} className="button-link button-primary">
             <Plus size={17} aria-hidden="true" />{t.addDebt}
-          </Link>
-        </div>}
+          </Link>}
+        </div>
       </header>
       <form className="debt-search" action={debtsPath}>
+        {query.order && <input type="hidden" name="order" value={query.order} />}
         {query.status && <input type="hidden" name="status" value={query.status} />}
         <div className="worker-search"><Search size={17} aria-hidden="true" />
           <input name="q" aria-label={t.searchDebts} placeholder={t.searchDebts} defaultValue={query.q} maxLength={80} />
@@ -85,6 +87,9 @@ export default async function DebtsPage({ searchParams }: PageProps<"/dashboard/
         {categories.map((status) => <Link key={status ?? "all"} href={debtUrl({ ...query, status, page: 1 })}
           aria-current={query.status === status ? "true" : undefined}>{status ? t[status] : t.allDebts}</Link>)}
       </nav>
+      <TableChoices label={t.sort} options={debtOrders.map((order) => ({
+        label: t[order], href: debtUrl({ ...query, order, page: 1 }), active: (query.order ?? "newest") === order,
+      }))} />
       {entries.length ? <div className="records-table-wrap" role="region" aria-label={t.debts} tabIndex={0}>
         <table className="records-table debt-table" role="table">
           <thead role="rowgroup"><tr role="row">

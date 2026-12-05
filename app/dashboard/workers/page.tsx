@@ -1,9 +1,11 @@
+import { ExcelLink, TableChoices } from "@/app/ui/table-controls";
+import { tableUrl } from "@/lib/table-query";
 import { ChevronRight, Plus, UsersRound } from "lucide-react";
 import Link from "next/link";
 import { getLocale } from "@/lib/locale";
 import { messages } from "@/lib/messages";
 import { findWorker, listWorkers, requireDirector } from "@/lib/worker-data";
-import { employmentToday, isWorkerId, parseWorkerQuery, workerListUrl, workerStatus } from "@/lib/workers";
+import { employmentToday, isWorkerId, parseWorkerQuery, workerListUrl, workerStatus, workerOrders } from "@/lib/workers";
 
 import { redirect } from "next/navigation";
 import { WorkerFilters } from "./worker-filters";
@@ -43,13 +45,19 @@ export default async function WorkersPage({ searchParams }: PageProps<"/dashboar
           <h1 id="workers-heading" tabIndex={-1}>{t.workers}</h1>
           <p className="intro">{t.workersDescription}</p>
         </div>
+        <div className="finance-toolbar">
+        <ExcelLink href={tableUrl("/dashboard/workers/excel", { ...query, page: 1 })} label={t.excelExport} />
         <Link id="worker-trigger-new" href={workerListUrl(query, "new")} scroll={false} className="button-link button-primary">
           <Plus size={17} aria-hidden="true" /> {t.addWorker}
         </Link>
+        </div>
       </header>
       {(workers.length > 0 || filtered) && (
         <WorkerFilters key={workerListUrl({ ...query, page: 1 })} locale={locale} query={query} />
       )}
+      <TableChoices label={t.sort} options={workerOrders.map((order) => ({
+        label: t[order], href: workerListUrl({ ...query, order, page: 1 }), active: (query.order ?? "name") === order,
+      }))} />
       {workers.length === 0 ? (
         <div className="workers-empty"><span className="workers-empty-icon"><UsersRound aria-hidden="true" /></span> <p>{filtered ? t.noMatches : t.emptyWorkers}</p></div>
       ) : (

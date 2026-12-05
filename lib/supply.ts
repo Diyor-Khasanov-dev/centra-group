@@ -52,3 +52,7 @@ export function supplyMoney(value: bigint, locale: string) {
     style: "currency", currency: "UZS", minimumFractionDigits: 2, maximumFractionDigits: 2,
   }).formatToParts(value / hundred).map((part) => part.type === "fraction" ? fraction : part.value).join("");
 }
+
+
+export const supplyOrders = ["newest", "oldest", "name"] as const;
+export const supplyStatuses = ["verified", "unverified"] as const;

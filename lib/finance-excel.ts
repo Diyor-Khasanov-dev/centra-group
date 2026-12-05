@@ -5,9 +5,10 @@ import { fromBuffer, type ZipFile, type Entry } from "yauzl";
 import { amountField, currencies, entryKinds, parseAmount, parseRate, rateField, paymentMethods, toUzsMinorUnits } from "./finance";
 import type { FinanceEntry } from "./finance-data";
 import { messages, type Locale } from "./messages";
+import { tableWorkbook } from "./table-export";
 import { isEmploymentDate } from "./workers";
 
-export const excelRows = 1000;
+const excelRows = 1000;
 export const excelBytes = 512 * 1024;
 const headers = ["name", "amount", "currency", "date", "kind", "method"];
 
@@ -28,44 +29,32 @@ export function excelMoney(minor: bigint) {
   return abs < BigInt("1000000000000000") ? Number(value) : value;
 }
 
-function exportTotals(entries: FinanceEntry[]) {
+export function financeWorkbook(request: Request, entries: AsyncIterable<FinanceEntry> | null, locale: Locale) {
   const totals = { income: BigInt(0), expense: BigInt(0) };
   const missing = { income: false, expense: false };
-  for (const { amount, currency, kind, usdRate } of entries) {
-    const minor = BigInt(amount);
-    if (currency === "UZS") totals[kind] += minor;
-    else if (usdRate !== null) totals[kind] += toUzsMinorUnits(minor, usdRate);
-    else missing[kind] = true;
+  const columns = localizedHeaders(locale, messages[locale].usdRate).map((header, index) => ({
+    header, width: index === 0 ? 36 : 22,
+    ...(index === 1 ? { style: { numFmt: "0.00" } } : index === 3 ? { style: { numFmt: "@" } } : {}),
+  }));
+  async function* rows() {
+    if (!entries) return;
+    for await (const entry of entries) {
+      const { kind, currency, usdRate } = entry;
+      const minor = BigInt(entry.amount);
+      if (currency === "UZS") totals[kind] += minor;
+      else if (usdRate !== null) totals[kind] += toUzsMinorUnits(minor, usdRate);
+      else missing[kind] = true;
+      yield [entry.name, excelMoney(minor), entry.currency, entry.date, entry.kind, entry.method,
+        entry.counterparty ?? "", entry.usdRate ? Number(rateField(entry.usdRate)) : ""];
+    }
   }
-  return [
-    missing.income ? "—" : excelMoney(totals.income),
-    missing.expense ? "—" : excelMoney(totals.expense),
-    missing.income || missing.expense ? "—" : excelMoney(totals.income - totals.expense),
-  ];
-}
-
-export async function makeWorkbook(entries: FinanceEntry[], locale: Locale, template: boolean) {
-  const book = new ExcelJS.Workbook();
-  const sheet = book.addWorksheet("Transactions");
-  sheet.addRow(localizedHeaders(locale, messages[locale].usdRate));
-  sheet.getRow(1).font = { bold: true };
-  sheet.columns.forEach((column, index) => { column.width = index === 0 ? 36 : 20; });
-  sheet.views = [{ state: "frozen", ySplit: 1 }];
-  sheet.getColumn(2).numFmt = "0.00";
-  sheet.getColumn(4).numFmt = "@";
-  for (const entry of entries) {
-    sheet.addRow([entry.name, Number(amountField(entry.amount)), entry.currency, entry.date, entry.kind, entry.method,
-      entry.counterparty ?? "", entry.usdRate ? Number(rateField(entry.usdRate)) : ""]);
-  }
-  if (!template) {
-    sheet.addRow([]);
-    const labels = sheet.addRow(totalHeaders(locale));
-    labels.font = { bold: true };
-    const sums = sheet.addRow(exportTotals(entries));
-    sums.font = { bold: true };
-    for (let column = 1; column <= 3; column++) sums.getCell(column).numFmt = "#,##0.00";
-  }
-  return book.xlsx.writeBuffer();
+  return tableWorkbook(request, entries ? "dargoh-finance" : "dargoh-finance-template", "Transactions", columns, rows(), {
+    footer: () => entries ? [[], totalHeaders(locale), [
+      missing.income ? "—" : excelMoney(totals.income),
+      missing.expense ? "—" : excelMoney(totals.expense),
+      missing.income || missing.expense ? "—" : excelMoney(totals.income - totals.expense),
+    ]] : [],
+  });
 }
 
 async function checkArchive(bytes: Buffer) {

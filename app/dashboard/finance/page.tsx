@@ -69,17 +69,17 @@ export default async function FinancePage({ searchParams }: PageProps<"/dashboar
           <h1 id="finance-heading">{t.finance}</h1>
           <p className="intro">{t.financeDescription}</p>
         </div>
-        {canEdit && (
-          <div className="finance-toolbar">
+        <div className="finance-toolbar">
+            <a href={exportUrl} className="button-link button-secondary"><Download size={17} aria-hidden="true" /> {t.excelExport}</a>
+          {canEdit && <>
             <Link id="finance-trigger-import" href={financeUrl(query, "import")} scroll={false} className="button-link button-secondary">
               <Upload size={17} aria-hidden="true" /> {t.excelImport}
             </Link>
-            <a href={exportUrl} className="button-link button-secondary"><Download size={17} aria-hidden="true" /> {t.excelExport}</a>
             <Link id="finance-trigger-new" href={financeUrl(query, "new")} scroll={false} className="button-link button-primary">
               <Plus size={17} aria-hidden="true" /> {t.addEntry}
             </Link>
-          </div>
-        )}
+          </>}
+        </div>
       </header>
       <section className="finance-summary" aria-labelledby="finance-summary-heading">
         <div className="finance-summary-header">

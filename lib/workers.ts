@@ -1,3 +1,5 @@
+import { tableOrder } from "./table-query";
+
 export const workerRoles = ["accountant", "supplier", "warehouseman"] as const;
 export type WorkerRole = typeof workerRoles[number];
 export type Role = "director" | WorkerRole;
@@ -33,13 +35,16 @@ export function workerStatus(
 export const workerStatuses = ["active", "blocked", "scheduled", "ended"] as const;
 export type WorkerStatus = typeof workerStatuses[number];
 
-export type WorkerQuery = { page: number; q: string; role?: WorkerRole; status?: WorkerStatus };
+export const workerOrders = ["name", "nameDescending", "newest"] as const;
 
-export function parseWorkerQuery(values: { page?: unknown; q?: unknown; role?: unknown; status?: unknown }): WorkerQuery {
+export type WorkerQuery = { page: number; q: string; role?: WorkerRole; status?: WorkerStatus; order?: typeof workerOrders[number] };
+
+export function parseWorkerQuery(values: { page?: unknown; q?: unknown; role?: unknown; status?: unknown; order?: unknown }): WorkerQuery {
   return {
     page: typeof values.page === "string" && /^\d{1,5}$/.test(values.page) ? Math.max(1, Number(values.page)) : 1,
     q: typeof values.q === "string" ? values.q.trim().slice(0, 80) : "",
     role: isWorkerRole(values.role) ? values.role : undefined,
+    order: tableOrder(workerOrders, values.order),
     status: workerStatuses.find((status) => status === values.status),
   };
 }
@@ -50,6 +55,7 @@ export function workerListUrl(query: WorkerQuery = { page: 1, q: "" }, worker?: 
   if (query.q) params.set("q", query.q);
   if (query.role) params.set("role", query.role);
   if (query.status) params.set("status", query.status);
+  if (query.order) params.set("order", query.order);
   if (worker) params.set("worker", worker);
   return `/dashboard/workers${params.size ? `?${params}` : ""}`;
 }

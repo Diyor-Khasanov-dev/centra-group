@@ -4,7 +4,7 @@ import { notFound, redirect } from "next/navigation";
 import type { Unit } from "./quantity";
 import { getDatabase } from "./database";
 import { getSession } from "./session";
-import { canViewWarehouse, type Movement, type MovementKind, type Product, type ProductSummary } from "./warehouse";
+import { canViewWarehouse, stockStatus, type warehouseView, type Movement, type MovementKind, type Product, type ProductSummary } from "./warehouse";
 
 export async function requireWarehouseAccess() {
   const session = await getSession();
@@ -38,9 +38,14 @@ export function getProducts() {
   }).toArray();
 }
 
-export function sortProducts(products: ProductSummary[], locale: string) {
+export function warehouseRows(products: ProductSummary[], locale: string, view?: ReturnType<typeof warehouseView>, order?: string) {
   const collator = new Intl.Collator(locale, { numeric: true, sensitivity: "base" });
-  return products.sort((a, b) => collator.compare(a.name, b.name) || a._id.localeCompare(b._id));
+  const rows = products.filter((product) => view === "lowStock" || view === "outOfStock"
+    ? stockStatus(product) === view : view !== "minimumPending" || product.threshold === undefined);
+  const statusOrder = { outOfStock: 0, lowStock: 1, minimumPending: 2, inStock: 3 };
+  return rows.sort((a, b) => (order === "status" ? statusOrder[stockStatus(a)] - statusOrder[stockStatus(b)] : 0)
+    || (order === "nameDescending" ? collator.compare(b.name, a.name) : collator.compare(a.name, b.name))
+    || a._id.localeCompare(b._id));
 }
 
 type ProductDetails = ProductSummary & {

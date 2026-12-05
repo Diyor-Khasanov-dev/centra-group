@@ -1,3 +1,5 @@
+import { ExcelLink, TableChoices } from "@/app/ui/table-controls";
+import { tableOrder, tableUrl } from "@/lib/table-query";
 import { randomUUID } from "node:crypto";
 import { ChevronRight, Plus, Truck } from "lucide-react";
 import Link from "next/link";
@@ -9,8 +11,8 @@ import { authCollections } from "@/lib/database";
 import { getLocale } from "@/lib/locale";
 import { messages } from "@/lib/messages";
 import { formatQuantity, unitScale } from "@/lib/quantity";
-import { availableWarehousemen, requireSupplyAccess, supplyExpenses, visibleSupply } from "@/lib/supply-data";
-import { supplyMoney, supplyTotal, supplyUrl } from "@/lib/supply";
+import { availableWarehousemen, findSupply, requireSupplyAccess, supplyExpenses, visibleSupply } from "@/lib/supply-data";
+import { supplyMoney, supplyTotal, supplyOrders, supplyPath, supplyStatuses } from "@/lib/supply";
 import { getStockUnits } from "@/lib/warehouse-data";
 import { isWarehouseId, productName } from "@/lib/warehouse";
 import { employmentToday } from "@/lib/workers";
@@ -31,13 +33,17 @@ export default async function SupplyPage({ searchParams }: PageProps<"/dashboard
   const canVerify = actor.role === "warehouseman";
   const selection = canEdit && typeof params.operation === "string" ? params.operation : undefined;
   const page = typeof params.page === "string" && /^\d{1,5}$/.test(params.page) ? Math.max(1, Number(params.page)) : 1;
+  const order = tableOrder(supplyOrders, params.order);
+  const status = tableOrder(supplyStatuses, params.status);
+  const context = { order, status };
+  const url = (page: number, selection?: string) => tableUrl(supplyPath, { ...context, page, operation: selection });
   const filter = visibleSupply(actor);
   const records = supplyExpenses();
   const [entries, selected] = await Promise.all([
-    records.find(filter).sort({ date: -1, number: -1 }).skip((page - 1) * pageSize).limit(pageSize + 1).toArray(),
+    findSupply(actor, order, status).skip((page - 1) * pageSize).limit(pageSize + 1).toArray(),
     selection && isWarehouseId(selection) ? records.findOne({ _id: selection, ...filter }) : null,
   ]);
-  const closeUrl = supplyUrl(page);
+  const closeUrl = url(page);
   if (selection && selection !== "new" && !selected) redirect(closeUrl);
   const editTarget = selected ? { scope: "supply" as const, id: selected._id, revision: selected.revision, operation: "edit" as const } : null;
   const deleteTarget = editTarget && { ...editTarget, operation: "delete" as const };
@@ -62,10 +68,18 @@ export default async function SupplyPage({ searchParams }: PageProps<"/dashboard
     <section aria-labelledby="supply-heading">
       <header className="dashboard-heading workers-heading">
         <div><h1 id="supply-heading">{t.supply}</h1><p className="intro">{t.supplyDescription}</p></div>
-        {canEdit && <Link id="supply-new" href={supplyUrl(page, "new")} scroll={false} className="button-link button-primary">
+        <div className="finance-toolbar"><ExcelLink href={tableUrl(`${supplyPath}/excel`, context)} label={t.excelExport} />
+        {canEdit && <Link id="supply-new" href={url(page, "new")} scroll={false} className="button-link button-primary">
           <Plus size={17} aria-hidden="true" /> {t.supplyAdd}
         </Link>}
+        </div>
       </header>
+      <TableChoices label={t.sort} options={supplyOrders.map((value) => ({
+        label: t[value], href: tableUrl(supplyPath, { ...context, order: value }), active: (order ?? "newest") === value,
+      }))} />
+      <TableChoices label={t.status} options={[undefined, ...supplyStatuses].map((value) => ({
+        label: value ? t[value] : t.allSuppliesStatus, href: tableUrl(supplyPath, { ...context, status: value }), active: status === value,
+      }))} />
       {entries.length ? (
         <div className="records-table-wrap" role="region" aria-label={t.supply} tabIndex={0}>
           <table className="records-table supply-table" role="table">
@@ -86,7 +100,7 @@ export default async function SupplyPage({ searchParams }: PageProps<"/dashboard
               return (
                 <tr key={entry._id} role="row">
                   <th scope="row" role="rowheader">{canEdit ? (
-                    <Link id={`supply-${entry._id}`} href={supplyUrl(page, entry._id)} scroll={false} className="worker-name-link">
+                    <Link id={`supply-${entry._id}`} href={url(page, entry._id)} scroll={false} className="worker-name-link">
                       <span className="worker-name">#{entry.number}</span><ChevronRight size={15} aria-hidden="true" />
                     </Link>
                   ) : `#${entry.number}`}</th>
@@ -111,9 +125,9 @@ export default async function SupplyPage({ searchParams }: PageProps<"/dashboard
         </div>
       ) : <div className="workers-empty"><span className="workers-empty-icon"><Truck aria-hidden="true" /></span><p>{t.emptySupply}</p></div>}
       {(page > 1 || entries.length > pageSize) && <nav className="records-pagination" aria-label={t.page}>
-        {page > 1 && <Link href={supplyUrl(page - 1)} className="button-link button-secondary">{t.previous}</Link>}
+        {page > 1 && <Link href={url(page - 1)} className="button-link button-secondary">{t.previous}</Link>}
         <span>{t.page} {page}</span>
-        {entries.length > pageSize && <Link href={supplyUrl(page + 1)} className="button-link button-secondary">{t.next}</Link>}
+        {entries.length > pageSize && <Link href={url(page + 1)} className="button-link button-secondary">{t.next}</Link>}
       </nav>}
       {selection && (
         <RouteDialog key={selection} title={selected ? t.supplyEdit : t.supplyAdd} closeLabel={t.close} closeUrl={closeUrl}

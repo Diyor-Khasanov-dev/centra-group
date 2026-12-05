@@ -98,23 +98,32 @@ function financeFilter(query: FinanceQuery): Filter<FinanceRecord> {
   };
 }
 
-export async function listFinance(query: FinanceQuery, size: number, locale: string, legacyUsdRate: number | null) {
+function financeCursor(query: FinanceQuery, locale: string, legacyUsdRate: number | null, size?: number) {
   const filter = financeFilter(query);
-  const skip = (query.page - 1) * size;
+  const skip = size === undefined ? 0 : (query.page - 1) * size;
   if (query.sort === "largest" || query.sort === "smallest") {
     const direction = query.sort === "largest" ? -1 : 1;
-    const entries = await financeEntries().aggregate<FinanceRecord>([
+    return financeEntries().aggregate<FinanceRecord>([
       { $match: filter },
       { $set: { sortAmount: uzsAmount(legacyUsdRate) } },
       { $set: { missingRate: { $eq: ["$sortAmount", null] } } },
       { $sort: { missingRate: 1, sortAmount: direction, date: -1, _id: -1 } },
-      { $skip: skip }, { $limit: size + 1 }, { $project: projection },
-    ]).toArray();
-    return entries.map((entry) => toEntry(entry, legacyUsdRate));
+      ...(size === undefined ? [] : [{ $skip: skip }, { $limit: size + 1 }]),
+      { $project: projection },
+    ], { allowDiskUse: true });
   }
-  const cursor = financeEntries().find(filter, { projection }).sort(sortOrders[query.sort]).skip(skip).limit(size + 1);
+  const cursor = financeEntries().find(filter, { projection }).sort(sortOrders[query.sort]);
   if (query.sort === "name") cursor.collation({ locale, strength: 2 });
-  return (await cursor.toArray()).map((entry) => toEntry(entry, legacyUsdRate));
+  if (size !== undefined) cursor.skip(skip).limit(size + 1);
+  return cursor;
+}
+
+export async function listFinance(query: FinanceQuery, size: number, locale: string, legacyUsdRate: number | null) {
+  return (await financeCursor(query, locale, legacyUsdRate, size).toArray()).map((entry) => toEntry(entry, legacyUsdRate));
+}
+
+export async function* exportFinance(query: FinanceQuery, locale: string, legacyUsdRate: number | null) {
+  for await (const entry of financeCursor(query, locale, legacyUsdRate)) yield toEntry(entry, legacyUsdRate);
 }
 
 export async function findFinance(id: string, legacyUsdRate: number | null) {
