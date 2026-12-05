@@ -63,7 +63,7 @@ export function DebtPaymentForm({ id, query, locale, closeUrl, paymentId, today,
   const [transactionId] = useState(paymentId);
   const [date, setDate] = useState(today);
   const [amount, setAmount] = useState("");
-  const [method, setMethod] = useState<string>("cash");
+  const [method, setMethod] = useState<string>("");
   const parsed = parseAmount(amount);
   const preview = parsed === null ? null : debtAmounts(BigInt(original), BigInt(paid) + parsed);
   const money = financeMoney(locale === "ru" ? "ru-RU" : "uz-Latn-UZ");
@@ -86,7 +86,7 @@ export function DebtPaymentForm({ id, query, locale, closeUrl, paymentId, today,
         <input id="payment-amount" name="amount" inputMode="decimal" value={amount} onChange={(event) => setAmount(event.target.value)} maxLength={15} required />
       </div>
       <div className="setting-row"><label htmlFor="payment-method">{t.paymentMethod}</label>
-        <Dropdown id="payment-method" name="method" value={method} onChange={setMethod}
+        <Dropdown id="payment-method" name="method" required placeholder={t.paymentMethod} value={method} onChange={setMethod}
           options={paymentMethods.map((value) => ({ value, label: t[value] }))} />
       </div>
       <div className="debt-payment-notice">
@@ -98,7 +98,7 @@ export function DebtPaymentForm({ id, query, locale, closeUrl, paymentId, today,
       {state.error && <p className="form-error worker-form-error" role="alert">{t[state.error]}</p>}
       <div className="account-actions">
         <Link href={closeUrl} replace scroll={false} className="button-link button-secondary">{t.cancel}</Link>
-        <button type="submit" className="button-primary" disabled={pending}>{pending ? t.saving : t.payDebt}</button>
+        <button type="submit" className="button-primary" disabled={pending || !method}>{pending ? t.saving : t.payDebt}</button>
       </div>
     </form>
   );

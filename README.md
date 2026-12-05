@@ -63,9 +63,9 @@ Posting a payment writes one linked Finance expense for the full amount and upda
 
 ## Future payments
 
-Directors and accountants share one UZS schedule. Accountants create entries and may edit, register, or delete entries they created. Edits use a revision check. Directors can view and filter the schedule. This workflow has no approval actions. Accountant Excel exports stream all rows matching the active filters.
+Directors and accountants share one UZS schedule. Accountants choose cash, transfer, or other when planning payments. They may edit, register, or delete entries they created before the entries are posted to Finance. Edits use a revision check. Directors can view and filter the schedule. This workflow has no approval actions. Accountant Excel exports stream all rows matching the active filters.
 
-The notification bell and inbox show in-app reminders starting three calendar days before the deadline in Asia/Tashkent. They remain visible through the deadline until marked paid. A payment’s registration records its actual date in the schedule. Ledger expenses are recorded separately.
+The notification bell and inbox show in-app reminders starting three calendar days before the deadline in Asia/Tashkent. They remain visible through the deadline until marked paid. Registration records the actual date and payment method and posts one linked Finance expense in the same MongoDB transaction. Posted schedules and their ledger entries are read-only. Older registered entries are preserved without creating expenses for them again. The accountant dashboard and Finance summaries show income, expenses, and balance for each payment method.
 
 ## Developer map and checks
 

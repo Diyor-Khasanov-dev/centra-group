@@ -56,7 +56,7 @@ export default async function Notifications({ searchParams }: PageProps<"/dashbo
           </li>;
         })}</ul>
         {reminders.length === 30 && <Link className="text-link" href={paymentUrl({ page: 1, status: "paymentPlanned",
-          q: "", category: "", min: "", max: "", from: today, to: paymentDeadlineIn(today, 3) })}>{t.futurePayments}</Link>}
+          q: "", category: "", method: undefined, min: "", max: "", from: today, to: paymentDeadlineIn(today, 3) })}>{t.futurePayments}</Link>}
       </section>}
       {events.length ? <ul className="activity-list">
         {events.slice(0, size).map((event) => <li key={event._id.toHexString()}>

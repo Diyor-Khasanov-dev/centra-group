@@ -1,3 +1,4 @@
+import { paymentUrl } from "@/lib/future-payments";
 import { debtUrl } from "@/lib/debts";
 import { ArrowDownLeft, ArrowRight, ArrowUpRight, ClipboardCheck, Clock3, Download, Plus, Truck, Upload, WalletCards, Warehouse } from "lucide-react";
 import Link from "next/link";
@@ -41,14 +42,19 @@ export async function AccountantOverview({ locale, name }: { locale: Locale; nam
       </header>
       <section aria-labelledby="overview-month">
         <h2 id="overview-month" className="overview-heading">{t.monthlyOverview} <span>{month.format(new Date(`${today}T00:00:00Z`))} · UZS</span></h2>
-        <dl className="overview-metrics">
+        <div className="overview-metrics">
           {metrics.map(({ key, icon: Icon }) => (
             <div className="overview-metric" key={key} data-metric={key}>
-              <dt><Icon size={19} aria-hidden="true" />{key === "balance" ? t.monthlyNet : t[key]}</dt>
-              <dd>{money(financeSummary(totals, key, paymentMethods))}</dd>
+              <h3 className="overview-metric-label"><Icon size={19} aria-hidden="true" />{key === "balance" ? t.monthlyNet : t[key]}</h3>
+              <p className="overview-metric-amount">{money(financeSummary(totals, key, paymentMethods))}</p>
+              <dl className="overview-payment-breakdown">
+                {paymentMethods.map((method) => <div key={method} data-method={method}>
+                  <dt>{t[method]}</dt><dd>{money(financeSummary(totals, key, [method]))}</dd>
+                </div>)}
+              </dl>
             </div>
           ))}
-        </dl>
+        </div>
         {Object.values(totals).some(({ income, expense }) => income.missingRates || expense.missingRates) &&
           <p className="field-help overview-note">{t.financeMissingRates}</p>}
       </section>
@@ -57,8 +63,8 @@ export async function AccountantOverview({ locale, name }: { locale: Locale; nam
           <header><h2 id="overview-entries">{t.recentFinance}</h2><Link href={financePath}>{t.finance}<ArrowRight size={16} aria-hidden="true" /></Link></header>
           {entries.length ? <ul className="overview-rows">
             {entries.slice(0, 5).map((entry) => (
-              <li key={entry._id}><Link href={entry.debtId ? debtUrl(undefined, entry.debtId) : `${financePath}?entry=${encodeURIComponent(entry._id)}`}>
-                <div><strong>{entry.name}</strong><span>{date.format(new Date(entry.date))} · {t[entry.kind]}</span></div>
+              <li key={entry._id}><Link href={entry.futurePaymentId ? paymentUrl(undefined, entry.futurePaymentId) : entry.debtId ? debtUrl(undefined, entry.debtId) : `${financePath}?entry=${encodeURIComponent(entry._id)}`}>
+                <div><strong>{entry.name}</strong><span>{date.format(new Date(entry.date))} · {t[entry.kind]} · {t[entry.method]}</span></div>
                 <div className="overview-row-value"><strong>{entry.kind === "expense" ? "−" : "+"}{money(BigInt(entry.amount), entry.currency)}</strong></div>
               </Link></li>
             ))}

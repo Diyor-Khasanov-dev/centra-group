@@ -1,6 +1,7 @@
 import "server-only";
 
 import { Decimal128, type Filter } from "mongodb";
+import type { PaymentMethod } from "./finance";
 import { getDatabase } from "./database";
 import { paymentAmountBound, paymentDeadlineIn, type PaymentQuery } from "./future-payments";
 
@@ -12,6 +13,8 @@ export type FuturePayment = {
   dueDate: string;
   amount: Decimal128;
   registeredDate?: string;
+  method?: PaymentMethod;
+  postedToFinance?: true;
   owner: string;
   revision: number;
   createdAt: Date;
@@ -39,6 +42,7 @@ export function findPayments(query: PaymentQuery, today: string) {
     ...(min === null ? {} : { $gte: Decimal128.fromString(min.toString()) }),
     ...(max === null ? {} : { $lte: Decimal128.fromString(max.toString()) }),
   } });
+  if (query.method) conditions.push({ method: query.method });
   if (query.category) conditions.push({ category: query.category });
   if (query.q) {
     const literal = new RegExp(query.q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i");

@@ -1,4 +1,4 @@
-import { parseAmount } from "./finance";
+import { parseAmount, paymentMethods } from "./finance";
 import { isEmploymentDate } from "./workers";
 
 export const futurePaymentsPath = "/dashboard/future-payments";
@@ -18,6 +18,7 @@ export function parsePaymentQuery(params: Record<string, unknown>) {
     page: /^\d{1,5}$/.test(text("page")) ? Math.max(1, Number(text("page"))) : 1,
     q: text("q").slice(0, 80), category: text("category").slice(0, 80),
     from: date("from"), to: date("to"), min: amount("min"), max: amount("max"),
+    method: paymentMethods.find((value) => value === params.method),
     status: paymentStatuses.find((value) => value === params.status),
   };
 }

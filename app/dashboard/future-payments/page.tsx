@@ -36,7 +36,7 @@ export default async function FuturePaymentsPage({ searchParams }: PageProps<"/d
     findPayments(query, today).skip((query.page - 1) * size).limit(size + 1).toArray(),
     id && isWarehouseId(id) ? futurePayments().findOne({ _id: id, ...activePayments }) : null,
   ]);
-  const canManage = accountant && payment?.owner === actor._id;
+  const canManage = accountant && payment?.owner === actor._id && !payment.postedToFinance;
   if (selection && !adding && (!payment || (mode !== "view" && !canManage) || (mode === "register" && payment.registeredDate))) redirect(listUrl);
 
   const numericLocale = locale === "ru" ? "ru-RU" : "uz-Latn-UZ";
@@ -64,7 +64,7 @@ export default async function FuturePaymentsPage({ searchParams }: PageProps<"/d
       <PaymentFilters key={paymentUrl({ ...query, page: 1 })} locale={locale} query={query} />
       {entries.length ? <div className="records-table-wrap" role="region" aria-label={t.futurePayments} tabIndex={0}>
         <table className="records-table" role="table">
-          <thead role="rowgroup"><tr role="row">{[t.paymentPurpose, t.paymentCategory, t.paymentDeadline, t.amount, t.status].map((label) =>
+          <thead role="rowgroup"><tr role="row">{[t.paymentPurpose, t.paymentCategory, t.paymentDeadline, t.amount, t.paymentMethod, t.status].map((label) =>
             <th key={label} scope="col" role="columnheader">{label}</th>)}</tr></thead>
           <tbody role="rowgroup">{entries.slice(0, size).map((entry) => {
             const status = paymentStatus(entry, today);
@@ -76,6 +76,7 @@ export default async function FuturePaymentsPage({ searchParams }: PageProps<"/d
               <td role="cell"><span className="record-mobile-label" aria-hidden="true">{t.paymentCategory}</span>{entry.category}</td>
               <td role="cell"><span className="record-mobile-label" aria-hidden="true">{t.paymentDeadline}</span>{date(entry.dueDate)}</td>
               <td role="cell"><span className="record-mobile-label" aria-hidden="true">{t.amount}</span>{money(BigInt(entry.amount.toString()))}</td>
+              <td role="cell"><span className="record-mobile-label" aria-hidden="true">{t.paymentMethod}</span>{entry.method ? t[entry.method] : t.paymentMethodUnspecified}</td>
               <td role="cell"><span className="record-mobile-label" aria-hidden="true">{t.status}</span>
                 <span className="worker-status" data-status={status === "paymentOverdue" ? "blocked" : status === "paymentRegistered" ? "active" : "scheduled"}>{t[status]}</span>
               </td>
@@ -94,7 +95,7 @@ export default async function FuturePaymentsPage({ searchParams }: PageProps<"/d
         {payment && mode === "view" && <>
           <dl className="account-summary">
             {[[t.paymentPayee, payment.payee], [t.paymentCategory, payment.category], [t.paymentDeadline, date(payment.dueDate)],
-              [t.amount, money(BigInt(payment.amount.toString()))], [t.status, t[paymentStatus(payment, today)]],
+              [t.amount, money(BigInt(payment.amount.toString()))], [t.paymentMethod, payment.method ? t[payment.method] : t.paymentMethodUnspecified], [t.status, t[paymentStatus(payment, today)]],
               ...(payment.registeredDate ? [[t.paymentActualDate, date(payment.registeredDate)]] : [])]
               .map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
           </dl>
@@ -105,9 +106,9 @@ export default async function FuturePaymentsPage({ searchParams }: PageProps<"/d
           </div>}
         </>}
         {payment && canManage && mode === "edit" && <PaymentForm id={payment._id} query={query} today={today} locale={locale} closeUrl={detailUrl}
-          payment={{ purpose: payment.purpose, payee: payment.payee, category: payment.category, dueDate: payment.dueDate, amount: payment.amount.toString(), revision: payment.revision }} />}
+          payment={{ purpose: payment.purpose, payee: payment.payee, category: payment.category, dueDate: payment.dueDate, amount: payment.amount.toString(), revision: payment.revision, method: payment.method }} />}
         {payment && canManage && (mode === "delete" || mode === "register") &&
-          <PaymentManagement id={payment._id} revision={payment.revision} operation={mode} query={query} today={today} locale={locale} closeUrl={detailUrl} />}
+          <PaymentManagement id={payment._id} revision={payment.revision} operation={mode} plannedMethod={payment.method} query={query} today={today} locale={locale} closeUrl={detailUrl} />}
       </RouteDialog>}
     </section>
   );
