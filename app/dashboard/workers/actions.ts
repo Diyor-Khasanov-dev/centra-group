@@ -3,7 +3,7 @@
 import { randomUUID } from "node:crypto";
 import { MongoServerError } from "mongodb";
 import { revalidatePath } from "next/cache";
-import { redirect } from "next/navigation";
+import { completeMutation } from "@/lib/mutation-result";
 import { ensureUsernameIndex } from "@/lib/account-index";
 import { authCollections } from "@/lib/database";
 import { hashPassword, initialDirectorUsername, isValidUsername, normalizeUsername } from "@/lib/director.mjs";
@@ -91,7 +91,7 @@ export async function saveWorker(_previous: Result, form: FormData): Promise<Res
   }
 
   revalidatePath(listUrl);
-  redirect(workerListUrl(returnQuery(form)));
+  completeMutation(workerListUrl(returnQuery(form)));
 }
 
 export async function manageWorker(_previous: Result, form: FormData): Promise<Result> {
@@ -117,5 +117,5 @@ export async function manageWorker(_previous: Result, form: FormData): Promise<R
   }
 
   revalidatePath(listUrl);
-  redirect(workerListUrl(returnQuery(form), operation === "delete" ? undefined : target._id));
+  completeMutation(workerListUrl(returnQuery(form), operation === "delete" ? undefined : target._id));
 }

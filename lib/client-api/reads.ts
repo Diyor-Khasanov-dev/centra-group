@@ -1,0 +1,212 @@
+import "server-only";
+
+import { ObjectId, type FindCursor } from "mongodb";
+import { GET as invoice } from "@/app/api/supply/[id]/invoice/route";
+import { GET as activityCount } from "@/app/api/activity-count/route";
+import { GET as approvalCount } from "@/app/api/approval-count/route";
+import { GET as financeExport } from "@/app/dashboard/finance/excel/route";
+import { GET as debtExport } from "@/app/dashboard/debts/excel/route";
+import { GET as paymentExport } from "@/app/dashboard/future-payments/excel/route";
+import { GET as depositExport } from "@/app/dashboard/supply/excel/route";
+import { GET as warehouseExport } from "@/app/dashboard/warehouse/excel/route";
+import { GET as movementExport } from "@/app/dashboard/warehouse/[id]/excel/route";
+import { GET as requestExport } from "@/app/dashboard/requests/excel/route";
+import { GET as workerExport } from "@/app/dashboard/workers/excel/route";
+import { activity } from "../activity";
+import { approvals } from "../approval-data";
+import { authCollections } from "../database";
+import { activeDebt, findDebtPayments, debts, findDebts, type DebtRecord } from "../debt-data";
+import { debtAmounts, parseDebtQuery } from "../debts";
+import { financePeriodBounds, parseFinanceQuery } from "../finance";
+import { financeTotals, findFinance, getLegacyUsdRate, listFinance } from "../finance-data";
+import { findPayments, paymentReminders } from "../future-payment-data";
+import { parsePaymentQuery, paymentStatus } from "../future-payments";
+import { activeRequest, findRequests } from "../request-data";
+import { availableWarehousemen, findSupply, supplierOverview, supplyExpenses, visibleSupply } from "../supply-data";
+import { supplyOrders, supplyStatuses, supplyTotal, type SupplyExpense } from "../supply";
+import { unitScale } from "../quantity";
+import { tableOrder } from "../table-query";
+import { getMovementCounts, getProduct, getProducts, warehouseRows } from "../warehouse-data";
+import { isWarehouseId, movementQuery, stockStatus, visibleMovements, warehouseOrders, warehouseView } from "../warehouse";
+import { requestOrders } from "../warehouse-requests";
+import { findWorker, findWorkers } from "../worker-data";
+import { employmentToday, parseWorkerQuery, workerStatus } from "../workers";
+import { accountants, ApiError, directors, financeRoles, requireRole, staff, stockRoles, suppliers, warehousemen, type ApiInput, type Endpoint } from "./contract";
+
+const pageSize = 30;
+function pageNumber(query: ApiInput["query"]) {
+  return /^\d{1,4}$/.test(query.page ?? "") ? Math.max(1, Number(query.page)) : 1;
+}
+
+function pageOf<T>(rows: T[], page: number) {
+  return { page, pageSize, hasMore: rows.length > pageSize, items: rows.slice(0, pageSize) };
+}
+
+function cursorPage<T>(cursor: FindCursor<T>, page: number) {
+  return cursor.skip((page - 1) * pageSize).limit(pageSize + 1).toArray();
+}
+
+function nonNull<T>(value: T | null | undefined): T {
+  if (value == null) throw new ApiError(404, "notFound");
+  return value;
+}
+
+function recordId(query: ApiInput["query"]) {
+  if (!query.id || !isWarehouseId(query.id)) throw new ApiError(400, "invalidId");
+  return query.id;
+}
+
+function debtInfo(debt: DebtRecord) {
+  const amount = BigInt(debt.amount.toString()), paid = BigInt(debt.paid.toString());
+  return { ...debt, amount, paid, ...debtAmounts(amount, paid) };
+}
+
+function supplyInfo(item: SupplyExpense) {
+  const { invoice: attachment, ...record } = item;
+  return { ...record, verified: Boolean(item.verifiedAt), total: supplyTotal(item.quantity, unitScale(item.unit), item.price),
+    invoiceUrl: attachment ? `/api/v1/supply/invoice?id=${encodeURIComponent(item._id)}` : null };
+}
+
+function read(path: string, roles: Endpoint["roles"], description: string, run: Endpoint["run"], example?: string): Endpoint {
+  return { path, method: "GET", roles, description, run, example };
+}
+
+export const reads: readonly Endpoint[] = [
+  read("profile", staff, "Read your identity, role and profile revision.", ({ account }) => ({
+    id: account._id, fullName: account.fullName ?? null, username: account.username ?? "director", role: account.role, revision: account.revision ?? null,
+  })),
+  read("finance", financeRoles, "Read ledger entries. Filters are kind, method, start and end, with sort and page. Start alone matches one day. Pass id for one entry.",
+    async ({ query, locale }) => {
+      const rate = await getLegacyUsdRate();
+      if (query.id) return nonNull(await findFinance(recordId(query), rate));
+      const page = pageNumber(query);
+      return pageOf(await listFinance({ ...parseFinanceQuery(query), page }, pageSize, locale === "ru" ? "ru-RU" : "uz-Latn-UZ", rate), page);
+    }, "?method=transfer&sort=newest&start=2026-12-01&end=2026-12-05&page=1"),
+  read("finance/summary", financeRoles, "Get UZS income, expenses and net balance by payment method and overall. Period is all, daily, weekly or monthly. Unknown conversions return null for affected totals.",
+    async ({ query }) => {
+      const { period } = parseFinanceQuery(query);
+      const groups = await financeTotals(financePeriodBounds(period, employmentToday()), await getLegacyUsdRate());
+      function summarize(group: typeof groups.cash) {
+        const income = group.income.missingRates ? null : group.income.total;
+        const expense = group.expense.missingRates ? null : group.expense.total;
+        return { income, expense, balance: income === null || expense === null ? null : income - expense };
+      }
+      const all = Object.values(groups).reduce((sum, group) => ({
+        income: { total: sum.income.total + group.income.total, missingRates: sum.income.missingRates + group.income.missingRates },
+        expense: { total: sum.expense.total + group.expense.total, missingRates: sum.expense.missingRates + group.expense.missingRates },
+      }), { income: { total: BigInt(0), missingRates: 0 }, expense: { total: BigInt(0), missingRates: 0 } });
+      return { period, currency: "UZS", totals: summarize(all), methods: { cash: summarize(groups.cash), transfer: summarize(groups.transfer), other: summarize(groups.other) } };
+    }, "?period=monthly"),
+  read("debts", financeRoles, "Get debts, paid amounts, balance and overpayments. Filter by q, status or order. Pass id for one debt and its paginated payments.",
+    async ({ query }) => {
+      if (query.id) {
+        const id = recordId(query);
+        const item = nonNull(await debts().findOne({ _id: id, ...activeDebt }));
+        const page = pageNumber(query);
+        return { ...debtInfo(item), payments: pageOf(await cursorPage(findDebtPayments(id), page), page) };
+      }
+      const page = pageNumber(query);
+      return pageOf((await cursorPage(findDebts(parseDebtQuery(query)), page)).map(debtInfo), page);
+    }, "?status=debtOverpaid&order=largest"),
+  read("future-payments", financeRoles, "Get payment plans and status. Filter by q, category, status, method, from, to, min, max or order. Pass id for one active payment.",
+    async ({ query }) => {
+      const today = employmentToday();
+      const cursor = findPayments(parsePaymentQuery(query), today);
+      const page = pageNumber(query);
+      if (query.id) {
+        cursor.filter({ _id: recordId(query), deletedAt: { $exists: false } });
+        const payment = nonNull(await cursor.next());
+        return { ...payment, status: paymentStatus(payment, today) };
+      }
+      return pageOf((await cursorPage(cursor, page)).map(payment => ({ ...payment, status: paymentStatus(payment, today) })), page);
+    }, "?status=paymentPlanned&method=transfer&order=deadlineAscending"),
+  read("warehouse", stockRoles, "List stock quantity, minimum and status. Filter by role-specific view and order. Pass id for one product and its paginated movements, filtered by kind and order.",
+    async ({ query, account, locale }) => {
+      const page = pageNumber(query);
+      if (query.id) {
+        const { movements, ...product } = nonNull(await getProduct(recordId(query)));
+        const rows = visibleMovements(movements, movementQuery(query));
+        return { ...product, status: stockStatus(product), movements: pageOf(rows.slice((page - 1) * pageSize, page * pageSize + 1), page) };
+      }
+      const rows = warehouseRows(await getProducts(), locale, warehouseView(account.role, query.view), tableOrder(warehouseOrders, query.order));
+      return pageOf(rows.slice((page - 1) * pageSize, page * pageSize + 1).map(row => ({ ...row, status: stockStatus(row) })), page);
+    }, "?view=lowStock&order=status"),
+  read("warehouse/overview", warehousemen, "Get stock counts and receipt/issue quantities grouped by day and unit for seven business-calendar dates.",
+    async () => {
+      const today = employmentToday();
+      const first = new Date(`${today}T00:00:00Z`);
+      first.setUTCDate(first.getUTCDate() - 6);
+      const start = first.toISOString().slice(0, 10);
+      const [products, movements] = await Promise.all([getProducts(), getMovementCounts(start, today)]);
+      return { start, end: today, products: products.length, lowStock: products.filter(p => stockStatus(p) === "lowStock").length,
+        outOfStock: products.filter(p => stockStatus(p) === "outOfStock").length, movements };
+    }),
+  read("requests", staff, "Read warehouse requests. Sort by order and paginate with page. Pass id for one request.",
+    async ({ query }) => {
+      if (query.id) return nonNull(await findRequests().filter({ ...activeRequest, _id: recordId(query) }).next());
+      const page = pageNumber(query);
+      return pageOf(await cursorPage(findRequests(tableOrder(requestOrders, query.order)), page), page);
+    }, "?order=newest&page=1"),
+  read("supply", staff, "Read visible supplies with total and invoice URL. Scope is own supplies for suppliers and assigned supplies for warehousemen. Filter by status or order. Pass id for one supply.",
+    async ({ query, account }) => {
+      if (query.id) return supplyInfo(nonNull(await supplyExpenses().findOne({ ...visibleSupply(account), _id: recordId(query) })));
+      const page = pageNumber(query);
+      return pageOf((await cursorPage(findSupply(account, tableOrder(supplyOrders, query.order), tableOrder(supplyStatuses, query.status)), page)).map(supplyInfo), page);
+    }, "?status=unverified&order=newest"),
+  read("supply/summary", suppliers, "Get your pending and verified supply counts and five recent records.",
+    ({ account }) => supplierOverview({ _id: account._id, role: "supplier" })),
+  read("supply/recipients", suppliers, "List active warehousemen available for assignment.",
+    async ({ query }) => {
+      const page = pageNumber(query);
+      const cursor = authCollections().accounts.find(availableWarehousemen(), { projection: { fullName: 1 } }).sort({ fullName: 1, _id: 1 });
+      return pageOf(await cursorPage(cursor, page), page);
+    }),
+  read("supply/invoice", staff, "Stream an authorized private invoice as JPEG, PNG or WebP. Pass the supply id. A missing record is 404 and a storage failure is 502.",
+    ({ request, query }) => invoice(request, { params: Promise.resolve({ id: recordId(query) }) }), "?id=<supply-uuid>"),
+  read("workers", directors, "List workers by q, role, status, order and page. Pass id for one worker. Passwords are never returned.",
+    async ({ query }) => {
+      if (query.id) {
+        const worker = nonNull(await findWorker(query.id));
+        return { ...worker, status: workerStatus(worker), revision: worker.revision ?? 0 };
+      }
+      const page = pageNumber(query);
+      const rows = await cursorPage(findWorkers(parseWorkerQuery(query)), page);
+      return pageOf(rows.map(worker => ({ ...worker, status: workerStatus(worker), revision: worker.revision ?? 0 })), page);
+    }, "?role=warehouseman&status=active"),
+  read("approvals", staff, "Directors see all requests; staff see their own. Filter by status (pending, approved, rejected, used) and page. Keep the opaque _id for decisions.",
+    async ({ account, query }) => {
+      const page = pageNumber(query);
+      const state = (["pending", "approved", "rejected", "used"] as const).find(status => status === query.status);
+      return pageOf(await cursorPage(approvals().find({
+        ...(account.role === "director" ? {} : { actor: account._id }), ...(state ? { status: state } : {}),
+      }).sort({ requestedAt: -1, _id: -1 }), page), page);
+    }, "?status=pending"),
+  read("approvals/count", directors, "Get the pending director approval count.", approvalCount),
+  read("notifications", financeRoles, "Get payment reminders and, for the director, paginated operational activity.",
+    async ({ account, query }) => {
+      const page = pageNumber(query);
+      const [events, reminders] = await Promise.all([
+        account.role === "director" ? cursorPage(activity().find().sort({ _id: -1 }), page) : [],
+        paymentReminders(employmentToday()),
+      ]);
+      return { ...pageOf(events.map(({ _id, ...event }) => ({ ...event, id: _id instanceof ObjectId ? _id.toHexString() : String(_id) })), page), reminders };
+    }),
+  read("notifications/count", financeRoles, "Get activity and reminder badge counts for your role.", activityCount),
+  read("finance/export", financeRoles, "Download matching finance rows, with income, expense and balance totals. template=1 is accountant-only.",
+    ({ request, query, account }) => {
+      if (query.template === "1") requireRole(account.role, accountants);
+      return financeExport(request);
+    }, "?method=transfer&sort=newest"),
+  read("debts/export", financeRoles, "Download matching debts. Filters match the debts list.", ({ request }) => debtExport(request), "?status=debtUnpaid"),
+  read("future-payments/export", financeRoles, "Download matching payment plans. Filters match the plans list.", ({ request }) => paymentExport(request), "?status=paymentPlanned"),
+  read("warehouse/export", stockRoles, "Download filtered inventory for your role.", ({ request }) => warehouseExport(request), "?order=status"),
+  read("warehouse/movements/export", stockRoles, "Download movements for a product. Require id; supports kind and order.",
+    async ({ request, query }) => {
+      const id = recordId(query);
+      nonNull(await getProduct(id));
+      return movementExport(request, { params: Promise.resolve({ id }) });
+    }, "?id=<product-uuid>&kind=receipt"),
+  read("requests/export", staff, "Download warehouse requests.", ({ request }) => requestExport(request), "?order=newest"),
+  read("supply/export", staff, "Download visible supplies with status and order filters.", ({ request }) => depositExport(request), "?status=verified"),
+  read("workers/export", directors, "Download matching workers.", ({ request }) => workerExport(request), "?status=active"),
+];

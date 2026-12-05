@@ -1,5 +1,6 @@
 import "server-only";
 
+import { AsyncLocalStorage } from "node:async_hooks";
 import { createHash, randomUUID } from "node:crypto";
 import { errors, jwtVerify, SignJWT } from "jose";
 import { cache } from "react";
@@ -10,7 +11,7 @@ import { isWorkerRole, workerStatus } from "./workers";
 
 const issuer = "centra-group";
 const audience = "centra-director";
-const sessionLifetime = 60 * 60 * 8;
+export const sessionLifetime = 60 * 60 * 8;
 const secure = process.env.NODE_ENV === "production";
 const cookieName = secure ? "__Host-centra_session" : "centra_session";
 const cookieOptions = { httpOnly: true, secure, sameSite: "lax", path: "/" } as const;
@@ -23,8 +24,8 @@ function signingKey() {
   return Buffer.from(value, "base64url");
 }
 
-export async function createSession(accountId: string, sessionVersion: string) {
-  const token = await new SignJWT({ sessionVersion })
+export function issueSessionToken(accountId: string, sessionVersion: string) {
+  return new SignJWT({ sessionVersion })
     .setProtectedHeader({ alg: "HS256", typ: "JWT" })
     .setIssuer(issuer)
     .setAudience(audience)
@@ -33,7 +34,11 @@ export async function createSession(accountId: string, sessionVersion: string) {
     .setIssuedAt()
     .setExpirationTime(`${sessionLifetime}s`)
     .sign(signingKey());
+}
 
+export async function createSession(accountId: string, sessionVersion: string) {
+  if (apiSession.getStore()) return; // Credential changes invalidate existing bearer tokens.
+  const token = await issueSessionToken(accountId, sessionVersion);
   (await cookies()).set(cookieName, token, { ...cookieOptions, maxAge: sessionLifetime });
 }
 
@@ -69,8 +74,7 @@ async function verifySessionToken(token: string) {
   }
 }
 
-export const getSession = cache(async () => {
-  const token = (await cookies()).get(cookieName)?.value;
+export async function findSession(token?: string) {
   const verified = token && await verifySessionToken(token);
   if (!verified) return null;
 
@@ -86,11 +90,16 @@ export const getSession = cache(async () => {
   if (account._id === directorAccountId) return { ...account, role: "director" as const };
   if (!isWorkerRole(account.role) || workerStatus(account) !== "active") return null;
   return { ...account, role: account.role };
-});
+}
 
-export async function endSession() {
-  const cookieStore = await cookies();
-  const token = cookieStore.get(cookieName)?.value;
+type ActiveSession = NonNullable<Awaited<ReturnType<typeof findSession>>>;
+export const apiSession = new AsyncLocalStorage<{ account: ActiveSession; locale: "ru" | "uz" }>();
+const getCookieSession = cache(async () => findSession((await cookies()).get(cookieName)?.value));
+export async function getSession() {
+  return apiSession.getStore()?.account ?? getCookieSession();
+}
+
+export async function revokeSessionToken(token?: string) {
   const verified = token && await verifySessionToken(token);
 
   if (verified) {
@@ -101,6 +110,10 @@ export async function endSession() {
       { upsert: true },
     );
   }
+}
 
+export async function endSession() {
+  const cookieStore = await cookies();
+  await revokeSessionToken(cookieStore.get(cookieName)?.value);
   cookieStore.set(cookieName, "", { ...cookieOptions, maxAge: 0 });
 }

@@ -20,6 +20,6 @@ export async function GET() {
     checks: { application: "working", database },
   }, {
     status: healthy ? 200 : 503,
-    headers: { "Cache-Control": "no-store" },
+    headers: { "Cache-Control": "no-store", "Access-Control-Allow-Origin": "*" },
   });
 }

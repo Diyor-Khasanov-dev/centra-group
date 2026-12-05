@@ -64,3 +64,10 @@ pre { padding: .9rem; border-radius: .55rem; background: var(--ink); color: var(
 .status dd { margin: 0; }
 .filters { font-size: .875rem; color: var(--muted); overflow-wrap: anywhere; }
 .example-title { margin-top: 1rem; }
+
+.values { display: grid; gap: .5rem; }
+.values div { padding-block: .45rem; border-bottom: 1px solid #e8e4dc; }
+.values dt { font-weight: 700; }
+.values dd { margin: .15rem 0 0; color: var(--muted); }
+article .endpoint { flex-wrap: wrap; }
+article pre { margin-bottom: 0; }

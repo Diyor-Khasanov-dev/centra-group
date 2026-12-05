@@ -2,7 +2,7 @@
 
 import { MongoServerError } from "mongodb";
 import { revalidatePath } from "next/cache";
-import { redirect } from "next/navigation";
+import { completeMutation } from "@/lib/mutation-result";
 import { approvedMutation } from "@/lib/approval-data";
 import { approvalsPath } from "@/lib/approvals";
 import type { MessageKey } from "@/lib/messages";
@@ -28,7 +28,7 @@ function complete(form: FormData): never {
   const page = text(form, "page");
   revalidatePath(requestsPath);
   revalidatePath(approvalsPath);
-  redirect(requestsUrl(/^\d{1,5}$/.test(page) ? Math.max(1, Number(page)) : 1));
+  completeMutation(requestsUrl(/^\d{1,5}$/.test(page) ? Math.max(1, Number(page)) : 1));
 }
 
 export async function saveRequest(_previous: State, form: FormData): Promise<State> {
