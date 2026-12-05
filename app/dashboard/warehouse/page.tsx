@@ -1,12 +1,14 @@
+import { ExcelLink, TableChoices } from "@/app/ui/table-controls";
+import { tableOrder, tableUrl } from "@/lib/table-query";
 import { randomUUID } from "node:crypto";
-import { ChevronRight, Download, PackageOpen, Plus } from "lucide-react";
+import { ChevronRight, PackageOpen, Plus } from "lucide-react";
 import Link from "next/link";
 import { RouteDialog } from "@/app/ui/route-dialog";
 import { getLocale } from "@/lib/locale";
 import { formatQuantity } from "@/lib/quantity";
 import { messages } from "@/lib/messages";
-import { getProducts, requireWarehouseAccess, sortProducts } from "@/lib/warehouse-data";
-import { canViewWarehouseOverview, productUrl, stockStatus, warehouseOverviewPath, warehousePath, warehouseViews } from "@/lib/warehouse";
+import { getProducts, requireWarehouseAccess, warehouseRows } from "@/lib/warehouse-data";
+import { canViewWarehouseOverview, productUrl, stockStatus, warehouseOverviewPath, warehousePath, warehouseOrders, warehouseView } from "@/lib/warehouse";
 import { MovementForm } from "./forms";
 
 export async function generateMetadata() {
@@ -21,13 +23,11 @@ export default async function WarehousePage({ searchParams }: PageProps<"/dashbo
   const numberLocale = locale === "ru" ? "ru-RU" : "uz-Latn-UZ";
   const canSeeOverview = canViewWarehouseOverview(session.role);
   const director = session.role === "director";
-  const view = director && params.view === "minimumPending" ? "minimumPending"
-    : canSeeOverview ? warehouseViews.find((item) => item === params.view) ?? null : null;
-  const url = view ? `${warehousePath}?view=${view}` : warehousePath;
-  const visible = products.filter((product) => view === "lowStock" || view === "outOfStock"
-    ? stockStatus(product) === view : view !== "minimumPending" || product.threshold === undefined);
+  const view = warehouseView(session.role, params.view);
+  const order = tableOrder(warehouseOrders, params.order);
+  const url = tableUrl(warehousePath, { view, order });
+  const visible = warehouseRows(products, numberLocale, view, order);
   const pendingCount = director ? products.filter(({ threshold }) => threshold === undefined).length : 0;
-  sortProducts(visible, numberLocale);
   const explanations = { products: t.productsExplanation, lowStock: t.lowExplanation, outOfStock: t.outExplanation, minimumPending: t.minimumPendingDescription };
   const columns = [t.productName, t.onHand, t.lowThreshold, t.status];
 
@@ -39,19 +39,20 @@ export default async function WarehousePage({ searchParams }: PageProps<"/dashbo
           <p className="intro">{view ? explanations[view] : t.warehouseDescription}</p>
         </div>
         <div className="finance-toolbar">
-          {session.role === "accountant" && <a href={`${warehousePath}/excel`} className="button-link button-secondary">
-            <Download size={17} aria-hidden="true" /> {t.excelExport}
-          </a>}
-          {director && pendingCount > 0 && !view && <Link href={`${warehousePath}?view=minimumPending`} className="button-link button-secondary">
+          <ExcelLink href={tableUrl(`${warehousePath}/excel`, { view, order })} label={t.excelExport} />
+          {director && pendingCount > 0 && !view && <Link href={tableUrl(warehousePath, { view: "minimumPending", order })} className="button-link button-secondary">
             {t.minimumPending} · {pendingCount}
           </Link>}
-          {view && <Link href={warehousePath} className="button-link button-secondary">{t.warehouse}</Link>}
+          {view && <Link href={tableUrl(warehousePath, { order })} className="button-link button-secondary">{t.warehouse}</Link>}
           {canSeeOverview && <Link href={warehouseOverviewPath} className="button-link button-secondary">{t.warehouseOverview}</Link>}
-          {canEdit && <Link id="movement-create" href={`${url}${view ? "&" : "?"}operation=new`} scroll={false} className="button-link button-primary">
+          {canEdit && <Link id="movement-create" href={tableUrl(warehousePath, { view, order, operation: "new" })} scroll={false} className="button-link button-primary">
             <Plus size={17} aria-hidden="true" /> {t.addMovement}
           </Link>}
         </div>
       </header>
+      <TableChoices label={t.sort} options={warehouseOrders.map((value) => ({
+        label: t[value], href: tableUrl(warehousePath, { view, order: value }), active: (order ?? "name") === value,
+      }))} />
       {visible.length ? (
         <div className="records-table-wrap" role="region" aria-label={t.warehouse} tabIndex={0}>
           <table className="records-table" role="table">

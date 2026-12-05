@@ -15,6 +15,7 @@ function Fields({ id, query, revision }: { id: string; query: DebtQuery; revisio
     <input type="hidden" name="id" value={id} />
     <input type="hidden" name="page" value={query.page} />
     <input type="hidden" name="status" value={query.status ?? ""} />
+    <input type="hidden" name="order" value={query.order ?? ""} />
     <input type="hidden" name="q" value={query.q} />
     {revision !== undefined && <input type="hidden" name="revision" value={revision} />}
   </>;

@@ -1,3 +1,5 @@
+import { ExcelLink, TableChoices } from "@/app/ui/table-controls";
+import { tableUrl } from "@/lib/table-query";
 import { randomUUID } from "node:crypto";
 import { ChevronRight, Plus } from "lucide-react";
 import Link from "next/link";
@@ -10,7 +12,7 @@ import { getLocale } from "@/lib/locale";
 import { formatQuantity } from "@/lib/quantity";
 import { messages } from "@/lib/messages";
 import { getProduct, requireWarehouseAccess } from "@/lib/warehouse-data";
-import { isWarehouseId, productUrl, stockStatus, warehousePath } from "@/lib/warehouse";
+import { isWarehouseId, movementKinds, movementOrders, movementQuery, productUrl, stockStatus, visibleMovements, warehousePath } from "@/lib/warehouse";
 import { MovementForm, ProductForm, StockDelete, StockMinimumForm } from "../forms";
 
 const pageSize = 25;
@@ -32,10 +34,13 @@ export default async function ProductPage({ params, searchParams }: PageProps<"/
   const unit = product.unit ?? "pieces";
   const quantity = (value: number) => `${formatQuantity(value, unit, numberLocale)} ${t[unit]}`;
   const date = new Intl.DateTimeFormat(numberLocale, { dateStyle: "medium", timeZone: "Asia/Tashkent" });
-  const pages = Math.max(1, Math.ceil(product.movements.length / pageSize));
+  const filters = movementQuery(query);
+  const movements = visibleMovements(product.movements, filters);
+  const pages = Math.max(1, Math.ceil(movements.length / pageSize));
+  const url = (movement?: string, page = 1) => productUrl(id, movement, page, filters);
   const parsedPage = typeof query.page === "string" && /^\d{1,3}$/.test(query.page) ? Number(query.page) : 1;
   const page = Math.min(pages, Math.max(1, parsedPage));
-  const closeUrl = productUrl(id, undefined, page);
+  const closeUrl = url(undefined, page);
   const minimumOpen = canSetMinimum && query.movement === "minimum";
   const selection = canEdit && typeof query.movement === "string" ? query.movement : null;
   const removing = selection?.startsWith("delete-");
@@ -49,7 +54,7 @@ export default async function ProductPage({ params, searchParams }: PageProps<"/
     : current ? { scope: "movement", id: current.id, productId: id, revision: product.revision, operation: removing ? "delete" : "edit" }
       : null;
   const approval = approvalTarget ? await approvalStatus(session._id, approvalTarget) : undefined;
-  const visible = product.movements.slice().reverse().slice((page - 1) * pageSize, page * pageSize);
+  const visible = movements.slice((page - 1) * pageSize, page * pageSize);
   const status = stockStatus(product);
 
   return (
@@ -57,15 +62,15 @@ export default async function ProductPage({ params, searchParams }: PageProps<"/
       <Link href={warehousePath} className="text-link">{t.warehouse}</Link>
       <header className="dashboard-heading workers-heading">
         <div><h1 id="product-heading">{product.name}</h1></div>
-        {canSetMinimum && <Link id="stock-minimum-trigger" href={productUrl(id, "minimum", page)} scroll={false}
+        {canSetMinimum && <Link id="stock-minimum-trigger" href={url("minimum", page)} scroll={false}
           className={`button-link ${product.threshold === undefined ? "button-primary" : "button-secondary"}`}>
           {product.threshold === undefined ? t.setMinimum : t.editMinimum}
         </Link>}
         {canEdit && <div className="finance-toolbar">
-          <Link id="movement-product-edit" href={productUrl(id, "product", page)} scroll={false} className="button-link button-secondary">{t.editProduct}</Link>
-          {!product.movements.length && <Link id="movement-product-delete" href={productUrl(id, "remove", page)} scroll={false}
+          <Link id="movement-product-edit" href={url("product", page)} scroll={false} className="button-link button-secondary">{t.editProduct}</Link>
+          {!product.movements.length && <Link id="movement-product-delete" href={url("remove", page)} scroll={false}
             className="button-link button-secondary button-danger">{t.deleteProduct}</Link>}
-          <Link id="movement-new" href={productUrl(id, "new", page)} scroll={false} className="button-link button-primary">
+          <Link id="movement-new" href={url("new", page)} scroll={false} className="button-link button-primary">
             <Plus size={17} aria-hidden="true" /> {t.addMovement}
           </Link>
         </div>}
@@ -78,6 +83,15 @@ export default async function ProductPage({ params, searchParams }: PageProps<"/
       </dl>
       <section aria-labelledby="product-movements-heading">
         <h2 id="product-movements-heading" className="finance-section-title">{t.stockMovement}</h2>
+        <div className="finance-toolbar">
+          <ExcelLink href={tableUrl(`${productUrl(id)}/excel`, filters)} label={t.excelExport} />
+        </div>
+        <TableChoices label={t.sort} options={movementOrders.map((order) => ({
+          label: t[order], href: productUrl(id, undefined, 1, { ...filters, order }), active: (filters.order ?? "newest") === order,
+        }))} />
+        <TableChoices label={t.movementKind} options={[undefined, ...movementKinds].map((kind) => ({
+          label: kind ? t[kind] : t.allMovements, href: productUrl(id, undefined, 1, { ...filters, kind }), active: filters.kind === kind,
+        }))} />
         {visible.length ? (
           <div className="records-table-wrap" role="region" aria-label={t.stockMovement} tabIndex={0}>
             <table className="records-table" role="table">
@@ -87,7 +101,7 @@ export default async function ProductPage({ params, searchParams }: PageProps<"/
               <tbody role="rowgroup">
                 {visible.map((item) => (
                   <tr key={item.id} role="row">
-                    <th scope="row" role="rowheader">{canEdit && !item.supplyId ? <Link id={`movement-${item.id}`} href={productUrl(id, item.id, page)} scroll={false} className="worker-name-link">
+                    <th scope="row" role="rowheader">{canEdit && !item.supplyId ? <Link id={`movement-${item.id}`} href={url(item.id, page)} scroll={false} className="worker-name-link">
                       <span className="worker-name">{t[item.kind]}</span><ChevronRight size={15} aria-hidden="true" />
                     </Link> : t[item.kind]} {item.supplyId && <small className="field-help">{t.supply}</small>}</th>
                     <td role="cell"><span className="record-mobile-label" aria-hidden="true">{t.date}</span>{date.format(item.createdAt)}</td>
@@ -110,9 +124,9 @@ export default async function ProductPage({ params, searchParams }: PageProps<"/
           </div>
         ) : <div className="workers-empty"><p>{t.noMovements}</p></div>}
         {pages > 1 && <nav className="records-pagination" aria-label={t.page}>
-          {page > 1 && <Link href={productUrl(id, undefined, page - 1)} className="button-link button-secondary">{t.previous}</Link>}
+          {page > 1 && <Link href={url(undefined, page - 1)} className="button-link button-secondary">{t.previous}</Link>}
           <span>{t.page} {page}</span>
-          {page < pages && <Link href={productUrl(id, undefined, page + 1)} className="button-link button-secondary">{t.next}</Link>}
+          {page < pages && <Link href={url(undefined, page + 1)} className="button-link button-secondary">{t.next}</Link>}
         </nav>}
       </section>
       {minimumOpen && (
@@ -135,7 +149,7 @@ export default async function ProductPage({ params, searchParams }: PageProps<"/
               </ApprovalGate>
               {current && !removing && approval !== "approved" && (
                 <div className="account-actions">
-                  <Link href={productUrl(id, `delete-${current.id}`, page)} replace scroll={false} className="button-link button-secondary button-danger">{t.deleteMovement}</Link>
+                  <Link href={url(`delete-${current.id}`, page)} replace scroll={false} className="button-link button-secondary button-danger">{t.deleteMovement}</Link>
                 </div>
               )}
             </>

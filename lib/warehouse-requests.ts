@@ -1,6 +1,7 @@
 import type { Unit } from "./quantity";
 import type { StockDestination } from "./warehouse";
 
+export const requestOrders = ["newest", "oldest", "name"] as const;
 export const requestsPath = "/dashboard/requests";
 
 export type WarehouseRequest = {

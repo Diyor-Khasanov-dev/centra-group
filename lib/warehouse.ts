@@ -1,3 +1,4 @@
+import { tableOrder } from "./table-query";
 import type { EnteredQuantity, Unit } from "./quantity";
 import type { Role } from "./workers";
 
@@ -56,9 +57,31 @@ export type ProductSummary = Pick<Product, "_id" | "name" | "threshold" | "quant
 export const warehouseViews = ["products", "lowStock", "outOfStock"] as const;
 export type WarehouseView = typeof warehouseViews[number];
 
-export function productUrl(id: string, movement?: string, page = 1) {
+export const warehouseOrders = ["name", "nameDescending", "status"] as const;
+export const movementOrders = ["newest", "oldest", "largest", "smallest"] as const;
+
+export function warehouseView(role: Role, value: unknown) {
+  return role === "director" && value === "minimumPending" ? "minimumPending"
+    : canViewWarehouseOverview(role) ? tableOrder(warehouseViews, value) : undefined;
+}
+
+export function movementQuery(params: { order?: unknown; kind?: unknown }) {
+  return { order: tableOrder(movementOrders, params.order), kind: tableOrder(movementKinds, params.kind) };
+}
+
+export function visibleMovements<T extends Pick<Movement, "kind" | "quantity" | "createdAt">>(movements: T[], query: ReturnType<typeof movementQuery>) {
+  const rows = movements.filter((movement) => !query.kind || movement.kind === query.kind).reverse();
+  if (query.order === "largest") return rows.sort((a, b) => b.quantity - a.quantity);
+  if (query.order === "smallest") return rows.sort((a, b) => a.quantity - b.quantity);
+  return rows.sort((a, b) => query.order === "oldest"
+    ? a.createdAt.valueOf() - b.createdAt.valueOf() : b.createdAt.valueOf() - a.createdAt.valueOf());
+}
+
+export function productUrl(id: string, movement?: string, page = 1, query?: ReturnType<typeof movementQuery>) {
   const params = new URLSearchParams();
   if (page !== 1) params.set("page", String(page));
+  if (query?.order) params.set("order", query.order);
+  if (query?.kind) params.set("kind", query.kind);
   if (movement) params.set("movement", movement);
   return `${warehousePath}/${encodeURIComponent(id)}${params.size ? `?${params}` : ""}`;
 }

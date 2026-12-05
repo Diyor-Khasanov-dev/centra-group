@@ -63,9 +63,13 @@ Posting a payment writes one linked Finance expense for the full amount and upda
 
 ## Future payments
 
-Directors and accountants share one UZS schedule. Accountants choose cash, transfer, or other when planning payments. They may edit, register, or delete entries they created before the entries are posted to Finance. Edits use a revision check. Directors can view and filter the schedule. This workflow has no approval actions. Accountant Excel exports stream all rows matching the active filters.
+Directors and accountants share one UZS schedule. Accountants choose cash, transfer, or other when planning payments. They may edit, register, or delete entries they created before the entries are posted to Finance. Edits use a revision check. Directors can view and filter the schedule. This workflow has no approval actions. Excel exports stream all rows matching the active filters.
 
 The notification bell and inbox show in-app reminders starting three calendar days before the deadline in Asia/Tashkent. They remain visible through the deadline until marked paid. Registration records the actual date and payment method and posts one linked Finance expense in the same MongoDB transaction. Posted schedules and their ledger entries are read-only. Older registered entries are preserved without creating expenses for them again. The accountant dashboard and Finance summaries show income, expenses, and balance for each payment method.
+
+## Table exports
+
+Every table in the dashboard has a sort control and an Excel export. Exports include all matching rows in the displayed order across pages. Clearing filters exports the full set that the signed-in role can view. Finance, Debts, and Future Payments exports are available to directors and accountants. Workers export is director-only. Warehouse and product movements exports are available to warehousemen, accountants, and directors. Suppliers export their own supplies, and warehousemen export their assigned supplies. Requests exports are available to all staff.
 
 ## Developer map and checks
 

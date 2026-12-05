@@ -1,7 +1,9 @@
+import { tableOrder } from "./table-query";
 import { parseAmount, paymentMethods } from "./finance";
 import { isEmploymentDate } from "./workers";
 
 export const futurePaymentsPath = "/dashboard/future-payments";
+export const futurePaymentOrders = ["deadlineAscending", "deadlineDescending", "largest"] as const;
 export const paymentStatuses = ["paymentPlanned", "paymentOverdue", "paymentRegistered"] as const;
 export type FuturePaymentStatus = typeof paymentStatuses[number];
 
@@ -18,6 +20,7 @@ export function parsePaymentQuery(params: Record<string, unknown>) {
     page: /^\d{1,5}$/.test(text("page")) ? Math.max(1, Number(text("page"))) : 1,
     q: text("q").slice(0, 80), category: text("category").slice(0, 80),
     from: date("from"), to: date("to"), min: amount("min"), max: amount("max"),
+    order: tableOrder(futurePaymentOrders, params.order),
     method: paymentMethods.find((value) => value === params.method),
     status: paymentStatuses.find((value) => value === params.status),
   };

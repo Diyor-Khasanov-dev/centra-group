@@ -1,6 +1,6 @@
 import "server-only";
 
-import type { Filter } from "mongodb";
+import type { Filter, Sort } from "mongodb";
 import { notFound, redirect } from "next/navigation";
 import { authCollections, type Account } from "./database";
 import { getSession } from "./session";
@@ -27,7 +27,7 @@ export async function requireDirector() {
   return session;
 }
 
-export async function listWorkers(query: WorkerQuery, size: number) {
+export function findWorkers(query: WorkerQuery) {
   const { accounts } = authCollections();
   const filters: Filter<Account>[] = [query.role ? { role: query.role } : workerFilter];
 
@@ -51,8 +51,13 @@ export async function listWorkers(query: WorkerQuery, size: number) {
     }
   }
 
+  const sort: Sort = query.order === "newest" ? { startDate: -1, _id: 1 } : { fullName: query.order === "nameDescending" ? -1 : 1, _id: 1 };
   return accounts.find<WorkerRecord>({ $and: filters }, { projection: workerProjection })
-    .sort({ fullName: 1, _id: 1 }).skip((query.page - 1) * size).limit(size + 1).toArray();
+    .sort(sort);
+}
+
+export function listWorkers(query: WorkerQuery, size: number) {
+  return findWorkers(query).skip((query.page - 1) * size).limit(size + 1).toArray();
 }
 
 export async function findWorker(id: string) {

@@ -14,6 +14,7 @@ function DirectoryContext({ query }: { query: WorkerQuery }) {
       <input type="hidden" name="page" value={query.page} />
       <input type="hidden" name="q" value={query.q} />
       <input type="hidden" name="filterRole" value={query.role ?? ""} />
+      <input type="hidden" name="order" value={query.order ?? ""} />
       <input type="hidden" name="status" value={query.status ?? ""} />
     </>
   );

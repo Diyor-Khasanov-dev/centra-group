@@ -32,7 +32,7 @@ function complete(form: FormData, id?: string): never {
   revalidatePath(financePath);
   revalidatePath(approvalsPath);
   revalidatePath("/dashboard");
-  redirect(debtUrl(parseDebtQuery({ page: form.get("page"), status: form.get("status"), q: form.get("q") }), id));
+  redirect(debtUrl(parseDebtQuery({ page: form.get("page"), status: form.get("status"), q: form.get("q"), order: form.get("order") }), id));
 }
 
 export async function saveDebt(_previous: State, form: FormData): Promise<State> {

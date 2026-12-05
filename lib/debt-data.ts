@@ -1,6 +1,6 @@
 import "server-only";
 
-import type { Decimal128, Filter } from "mongodb";
+import type { Decimal128, Filter, Sort } from "mongodb";
 import { getDatabase } from "./database";
 import { financeEntries, financeVisible } from "./finance-data";
 import type { DebtQuery, DebtStatus } from "./debts";
@@ -32,13 +32,19 @@ const categoryFilters: Record<DebtStatus, Filter<DebtRecord>> = {
   debtOverpaid: { $expr: { $gt: ["$paid", "$amount"] } },
 };
 
-export function listDebts(query: DebtQuery, size: number) {
+export function findDebts(query: DebtQuery) {
   const filter: Filter<DebtRecord> = { ...activeDebt, ...(query.status ? categoryFilters[query.status] : {}) };
   if (query.q) {
     const literal = new RegExp(query.q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i");
     filter.$or = [{ creditor: literal }, { purpose: literal }];
   }
-  return debts().find(filter).sort({ date: -1, _id: -1 }).skip((query.page - 1) * size).limit(size + 1).toArray();
+  const order: Sort = query.order === "largest" ? { amount: -1, date: -1, _id: -1 }
+    : query.order === "oldest" ? { date: 1, _id: 1 } : { date: -1, _id: -1 };
+  return debts().find(filter).sort(order);
+}
+
+export function listDebts(query: DebtQuery, size: number) {
+  return findDebts(query).skip((query.page - 1) * size).limit(size + 1).toArray();
 }
 
 export function debtPayments(id: string) {

@@ -1,3 +1,4 @@
+import { TableChoices } from "@/app/ui/table-controls";
 import { randomUUID } from "node:crypto";
 import { CalendarClock, Download, Plus } from "lucide-react";
 import Link from "next/link";
@@ -6,7 +7,7 @@ import { RouteDialog } from "@/app/ui/route-dialog";
 import { activePayments, findPayments, futurePayments } from "@/lib/future-payment-data";
 import { financeMoney } from "@/lib/finance";
 import { requireFinance } from "@/lib/finance-data";
-import { futurePaymentsPath, parsePaymentQuery, paymentStatus, paymentUrl } from "@/lib/future-payments";
+import { futurePaymentOrders, futurePaymentsPath, parsePaymentQuery, paymentStatus, paymentUrl } from "@/lib/future-payments";
 import { getLocale } from "@/lib/locale";
 import { messages } from "@/lib/messages";
 import { isWarehouseId } from "@/lib/warehouse";
@@ -52,16 +53,19 @@ export default async function FuturePaymentsPage({ searchParams }: PageProps<"/d
     <section aria-labelledby="future-payments-heading">
       <header className="dashboard-heading workers-heading">
         <div><h1 id="future-payments-heading" tabIndex={-1}>{t.futurePayments}</h1><p className="intro">{t.futurePaymentsDescription}</p></div>
-        {accountant && <div className="finance-toolbar">
+        <div className="finance-toolbar">
           <a className="button-link button-secondary" href={`${futurePaymentsPath}/excel${exportQuery ? `?${exportQuery}` : ""}`}>
             <Download size={17} aria-hidden="true" />{t.excelExport}
           </a>
-          <Link id="future-payment-new" href={paymentUrl(query, "new")} scroll={false} className="button-link button-primary">
+          {accountant && <Link id="future-payment-new" href={paymentUrl(query, "new")} scroll={false} className="button-link button-primary">
             <Plus size={17} aria-hidden="true" />{t.paymentAdd}
-          </Link>
-        </div>}
+          </Link>}
+        </div>
       </header>
       <PaymentFilters key={paymentUrl({ ...query, page: 1 })} locale={locale} query={query} />
+      <TableChoices label={t.sort} options={futurePaymentOrders.map((order) => ({
+        label: t[order], href: paymentUrl({ ...query, order, page: 1 }), active: (query.order ?? "deadlineAscending") === order,
+      }))} />
       {entries.length ? <div className="records-table-wrap" role="region" aria-label={t.futurePayments} tabIndex={0}>
         <table className="records-table" role="table">
           <thead role="rowgroup"><tr role="row">{[t.paymentPurpose, t.paymentCategory, t.paymentDeadline, t.amount, t.paymentMethod, t.status].map((label) =>

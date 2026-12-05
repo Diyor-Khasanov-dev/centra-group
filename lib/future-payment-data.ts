@@ -1,6 +1,6 @@
 import "server-only";
 
-import { Decimal128, type Filter } from "mongodb";
+import { Decimal128, type Filter, type Sort } from "mongodb";
 import type { PaymentMethod } from "./finance";
 import { getDatabase } from "./database";
 import { paymentAmountBound, paymentDeadlineIn, type PaymentQuery } from "./future-payments";
@@ -48,7 +48,9 @@ export function findPayments(query: PaymentQuery, today: string) {
     const literal = new RegExp(query.q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i");
     conditions.push({ $or: [{ purpose: literal }, { payee: literal }] });
   }
-  return futurePayments().find({ $and: conditions }).sort({ dueDate: 1, _id: 1 });
+  const order: Sort = query.order === "largest" ? { amount: -1, dueDate: 1, _id: 1 }
+    : query.order === "deadlineDescending" ? { dueDate: -1, _id: -1 } : { dueDate: 1, _id: 1 };
+  return futurePayments().find({ $and: conditions }).sort(order);
 }
 
 function reminderFilter(today: string): Filter<FuturePayment> {

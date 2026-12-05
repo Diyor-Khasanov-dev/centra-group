@@ -1,3 +1,5 @@
+import { ExcelLink, TableChoices } from "@/app/ui/table-controls";
+import { tableOrder, tableUrl } from "@/lib/table-query";
 import { randomUUID } from "node:crypto";
 import { ClipboardList, Plus } from "lucide-react";
 import Link from "next/link";
@@ -7,10 +9,10 @@ import { approvalStatus } from "@/lib/approval-data";
 import { getLocale } from "@/lib/locale";
 import { messages } from "@/lib/messages";
 import { formatQuantity } from "@/lib/quantity";
-import { activeRequest, warehouseRequests } from "@/lib/request-data";
+import { activeRequest, findRequests, warehouseRequests } from "@/lib/request-data";
 import { getSession } from "@/lib/session";
 import { isWarehouseId } from "@/lib/warehouse";
-import { requestsUrl } from "@/lib/warehouse-requests";
+import { requestOrders, requestsPath } from "@/lib/warehouse-requests";
 import { ApprovalGate } from "../approvals/approval-gate";
 import { RequestDelete, RequestForm } from "./forms";
 
@@ -28,10 +30,12 @@ export default async function RequestsPage({ searchParams }: PageProps<"/dashboa
   const page = typeof params.page === "string" && /^\d{1,5}$/.test(params.page) ? Math.max(1, Number(params.page)) : 1;
   const selection = typeof params.request === "string" ? params.request : null;
   const adding = canEdit && selection === "new";
-  const closeUrl = requestsUrl(page);
+  const order = tableOrder(requestOrders, params.order);
+  const url = (page: number, selection?: string) => tableUrl(requestsPath, { order, page, request: selection });
+  const closeUrl = url(page);
   const records = warehouseRequests();
   const [entries, selected] = await Promise.all([
-    records.find(activeRequest).sort({ createdAt: -1, _id: -1 }).skip((page - 1) * size).limit(size + 1).toArray(),
+    findRequests(order).skip((page - 1) * size).limit(size + 1).toArray(),
     selection && isWarehouseId(selection) ? records.findOne({ _id: selection, ...activeRequest }) : null,
   ]);
   if (selection && !adding && !selected) redirect(closeUrl);
@@ -51,17 +55,22 @@ export default async function RequestsPage({ searchParams }: PageProps<"/dashboa
     <section aria-labelledby="requests-heading">
       <header className="dashboard-heading workers-heading">
         <div><h1 id="requests-heading" tabIndex={-1}>{t.requests}</h1><p className="intro">{t.requestsDescription}</p></div>
-        {canEdit && <Link id="request-new" href={requestsUrl(page, "new")} scroll={false} className="button-link button-primary">
+        <div className="finance-toolbar"><ExcelLink href={tableUrl(`${requestsPath}/excel`, { order })} label={t.excelExport} />
+        {canEdit && <Link id="request-new" href={url(page, "new")} scroll={false} className="button-link button-primary">
           <Plus size={17} aria-hidden="true" />{t.addRequest}
         </Link>}
+        </div>
       </header>
+      <TableChoices label={t.sort} options={requestOrders.map((value) => ({
+        label: t[value], href: tableUrl(requestsPath, { order: value }), active: (order ?? "newest") === value,
+      }))} />
       {entries.length ? <div className="records-table-wrap" role="region" aria-label={t.requests} tabIndex={0}>
         <table className="records-table" role="table">
           <thead role="rowgroup"><tr role="row">{labels.map((label) => <th key={label} scope="col" role="columnheader">{label}</th>)}</tr></thead>
           <tbody role="rowgroup">{entries.slice(0, size).map((entry) => (
             <tr key={entry._id} role="row">
               <th scope="row" role="rowheader"><Link id={`request-${entry._id}`}
-                className="worker-name-link" href={requestsUrl(page, entry._id)} scroll={false}>{entry.product}</Link></th>
+                className="worker-name-link" href={url(page, entry._id)} scroll={false}>{entry.product}</Link></th>
               <td role="cell"><span className="record-mobile-label" aria-hidden="true">{t.quantity}</span>{amount(entry)}</td>
               <td role="cell"><span className="record-mobile-label" aria-hidden="true">{t.stockDestination}</span>{entry.destination.recipient}
                 <small className="field-help finance-entry-rate">{t.destinationBlock} {entry.destination.block} · {t.destinationFloor} {entry.destination.floor}</small>
@@ -72,9 +81,9 @@ export default async function RequestsPage({ searchParams }: PageProps<"/dashboa
         </table>
       </div> : <div className="workers-empty"><ClipboardList aria-hidden="true" /><p>{t.noWarehouseRequests}</p></div>}
       {(page > 1 || entries.length > size) && <nav className="records-pagination" aria-label={t.page}>
-        {page > 1 && <Link href={requestsUrl(page - 1)} className="button-link button-secondary">{t.previous}</Link>}
+        {page > 1 && <Link href={url(page - 1)} className="button-link button-secondary">{t.previous}</Link>}
         <span>{t.page} {page}</span>
-        {entries.length > size && <Link href={requestsUrl(page + 1)} className="button-link button-secondary">{t.next}</Link>}
+        {entries.length > size && <Link href={url(page + 1)} className="button-link button-secondary">{t.next}</Link>}
       </nav>}
       {(selected || adding) && <RouteDialog key={selection} title={selected?.product ?? t.addRequest}
         closeLabel={t.close} closeUrl={closeUrl} queryParam="request" triggerId={`request-${selection}`} fallbackTriggerId="requests-heading">
