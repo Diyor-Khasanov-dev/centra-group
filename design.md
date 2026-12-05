@@ -24,7 +24,7 @@ The implementation lives in [app/globals.css](app/globals.css), [app/layout.tsx]
 | Attention | `#674913` on `#f9f0d9` | Scheduled and low-stock records |
 | Critical | `#882722` on `#fae9e8` | Blocked, out of stock and destructive actions |
 
-Use ink on solid gold and gold on charcoal. Use gold-ink for text on light surfaces. Pair status colors with localized text. The wordmark belongs on the login panel and expanded desktop sidebar. The compact mark identifies the mobile home link and collapsed sidebar. The geometric brand pattern is decorative and belongs on dark brand and welcome panels. Preserve the aspect ratio of the wordmark and mark.
+Use ink on solid gold and gold on charcoal. Use gold-ink for text on light surfaces. Pair status colors with localized text. The wordmark belongs on the login panel, expanded desktop sidebar, and mobile navigation drawer. The compact mark identifies the collapsed sidebar. The geometric brand pattern is decorative and belongs on dark brand and welcome panels. Preserve the aspect ratio of the wordmark and mark.
 
 ## Typography, sizing and shape
 
@@ -37,7 +37,7 @@ Use ink on solid gold and gold on charcoal. Use gold-ink for text on light surfa
 | Spacing | Work in rems and preserve browser zoom. Use gaps of about .5–.75rem between related controls, .85–1rem inside cards, and 1–2rem between sections. |
 | Page gutters | `clamp(.875rem, 3vw, 3rem)`. Extend mobile gutters to account for left and right safe areas. Work lists use the available width. Account forms cap at 50rem. |
 | Touch | Target at least 2.75rem (44px at the default root size) for primary actions, toolbar controls, dropdown choices and navigation. Use at least 1rem for editable text on phones to avoid automatic input-focus zoom. |
-| Shape | Controls use roughly .55rem corners, card rows .85rem and dialogs 1rem. Reserve pill shapes for compact selections and statuses, and circles for avatar, notification and center navigation controls. |
+| Shape | Controls use roughly .55rem corners, card rows .85rem and dialogs 1rem. Reserve pill shapes for compact selections and statuses, and circles for avatar and notification controls. |
 | Depth | Use borders for cards. Popovers use `0 .5rem 1.5rem rgb(37 42 52 / 15%)`. Dialogs use `0 1.5rem 4.5rem rgb(37 42 52 / 30%)`. A modal backdrop uses 36% charcoal with 4px blur. |
 
 ## Layout by available space
@@ -46,7 +46,7 @@ Use ink on solid gold and gold on charcoal. Use gold-ink for text on light surfa
 | --- | --- |
 | Phone up to 36rem | Use padded single-column pages. Group page actions in a wrapping toolbar, with a full-width primary action. Keep record fields in a two-column grid inside each card and let record names and complex actions span the card. Keep form actions reachable as content scrolls. |
 | Compact up to 44rem | Use a stacked sign-in screen and bottom-anchored dialogs. Give forms a scrollable body, a persistent title and close button, and clearance for the bottom safe area. |
-| Tablet and compact workspace up to 52rem | Use the mobile navigation dock and sticky header. Forms and dashboard metrics may use multiple columns when the available space supports them. Match left and right gutters. |
+| Tablet and compact workspace up to 52rem | Use a left navigation drawer opened by the menu button in the sticky header. Forms and dashboard metrics may use multiple columns when the available space supports them. Match left and right gutters. |
 | Desktop above 52rem | Use a sticky 16.5rem sidebar that collapses to a 4.75rem rail. Keep the header visible while the page scrolls. Expand the content area up to its padded edges. Center forms in dialogs of up to 42rem. |
 | Table content below 49rem | Render one card per row based on the dashboard content width, including when an expanded desktop sidebar leaves less space. Keep the same cells, order and actions. Give associated column headers and rows explicit semantics as their CSS display changes. |
 | Table content from 49rem | Show aligned columns and a distinct header row. Keep horizontal scrolling for unusually wide desktop tables within the named, keyboard-focusable table region. |
@@ -56,7 +56,7 @@ Test widths around 320, 360, 390, 768, 834 and 1440 CSS px. Check short landscap
 ## Navigation and page hierarchy
 
 - Keep the header for the current section, language, updates where the role can receive them, and profile. Use a compact language flag and text code in the dashboard and full language names in the picker.
-- Keep the mobile dock at the bottom, clear of the system safe area. Use a charcoal surface with a centered gold circle for Finance on finance roles, Warehouse for warehousemen, and Supply for suppliers. Use icons with text and an explicit active state. Keep additional destinations and sign-out under **More**.
+- Open the charcoal navigation drawer from the menu button at the start of the header. Show every destination available to the role, with icons, text, and a visible current-page state. Keep sign-out at the bottom and let the link list scroll on short screens. Close after navigation, on Escape, or when the user taps outside. Return focus to the menu button on dismissal.
 - On desktop, keep sign-out at the bottom of the sidebar and use the brand mark as the expansion control when collapsed. Focus, active state, and unread counts remain visible in both sidebar modes.
 - Begin each page with the title, short context, and the relevant actions. Use one gold primary action for the main task in that section. Use outlined secondary controls for Excel, import, cancel and auxiliary navigation.
 - Keep filters near their results. Use disclosure panels for dense filter forms and choice groups for quick sorting, statuses and periods. Indicate when filters are applied and provide a clear action. Export uses the filter and sort state of the displayed table and includes every matching row across pages.
