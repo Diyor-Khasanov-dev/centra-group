@@ -1,6 +1,6 @@
 "use client";
 
-import { Bell, ClipboardCheck, Ellipsis, HandCoins, ClipboardList, Truck, LayoutDashboard, LogOut, PanelLeftClose, UserRound, UsersRound, WalletCards, Warehouse } from "lucide-react";
+import { Bell, CalendarClock, ClipboardCheck, Ellipsis, HandCoins, ClipboardList, Truck, LayoutDashboard, LogOut, PanelLeftClose, UserRound, UsersRound, WalletCards, Warehouse } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -11,6 +11,7 @@ import { approvalsPath } from "@/lib/approvals";
 import { signOut } from "./sign-out";
 
 import { messages, type Locale } from "@/lib/messages";
+import { futurePaymentsPath } from "@/lib/future-payments";
 import { debtsPath } from "@/lib/debts";
 import { canViewFinance, financePath } from "@/lib/finance";
 import { requestsPath } from "@/lib/warehouse-requests";
@@ -24,6 +25,7 @@ const destinations = [
   { href: "/dashboard", label: "dashboard", icon: LayoutDashboard },
   { href: financePath, label: "finance", icon: WalletCards },
   { href: debtsPath, label: "debts", icon: HandCoins },
+  { href: futurePaymentsPath, label: "futurePayments", icon: CalendarClock },
   { href: warehousePath, label: "warehouse", icon: Warehouse },
   { href: supplyPath, label: "supply", icon: Truck },
   { href: requestsPath, label: "requests", icon: ClipboardList },
@@ -49,14 +51,14 @@ export function DashboardShell({ children, locale, role, fullName, languageSwitc
   const links = destinations.filter(({ label }) => {
     if (label === "dashboard") return role !== "director";
     if (label === "workers" || label === "approvals") return role === "director";
-    if (label === "finance" || label === "debts") return canViewFinance(role);
+    if (label === "finance" || label === "debts" || label === "futurePayments") return canViewFinance(role);
     if (label === "warehouse") return canViewWarehouse(role);
     return true;
   });
   const mobileInTopbar = (href: string) => role === "director" && href === requestsPath;
   const overflow = links.filter(({ label }) =>
-    (role === "director" && (label === "workers" || label === "supply")) ||
-    (role === "accountant" && (label === "supply" || label === "requests")));
+    (role === "director" && (label === "workers" || label === "supply" || label === "futurePayments")) ||
+    (role === "accountant" && (label === "supply" || label === "requests" || label === "futurePayments")));
   const mobileHidden = (href: string) => mobileInTopbar(href) || overflow.some((item) => item.href === href);
   const mobileLinks = links.filter(({ href }) => !mobileHidden(href));
   const mobileLinkCount = mobileLinks.length + Number(overflow.length > 0);
@@ -85,10 +87,10 @@ export function DashboardShell({ children, locale, role, fullName, languageSwitc
             title={t.requests} aria-current={pathname === requestsPath ? "page" : undefined}>
             <ClipboardList size={18} aria-hidden="true" />
           </Link>}
-          {role === "director" && <Link href={notificationsPath} className="topbar-control topbar-notifications"
-            aria-label={t.notifications} aria-describedby="director-activity-count" title={t.notifications} aria-current={pathname === notificationsPath ? "page" : undefined}>
+          {canViewFinance(role) && <Link href={notificationsPath} className="topbar-control topbar-notifications"
+            aria-label={t.notifications} aria-describedby="finance-activity-count" title={t.notifications} aria-current={pathname === notificationsPath ? "page" : undefined}>
             <Bell size={19} aria-hidden="true" />
-            <ApprovalBadge id="director-activity-count" label={t.activityUnread} endpoint="/api/activity-count" />
+            <ApprovalBadge id="finance-activity-count" label={t.activityUnread} endpoint="/api/activity-count" />
           </Link>}
           {role === "director" ? <Link href="/dashboard/settings" className="topbar-profile" aria-label={t.settings} title={t.settings}
             aria-current={pathname === "/dashboard/settings" ? "page" : undefined}>

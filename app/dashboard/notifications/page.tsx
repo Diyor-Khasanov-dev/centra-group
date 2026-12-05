@@ -2,11 +2,14 @@ import Link from "next/link";
 import { Bell } from "lucide-react";
 import { activity } from "@/lib/activity";
 import { debtUrl } from "@/lib/debts";
-import { financePath } from "@/lib/finance";
+import { financeMoney, financePath } from "@/lib/finance";
 import { getLocale } from "@/lib/locale";
 import { messages } from "@/lib/messages";
 import { productUrl, warehousePath } from "@/lib/warehouse";
-import { requireDirector } from "@/lib/worker-data";
+import { requireFinance } from "@/lib/finance-data";
+import { paymentReminders } from "@/lib/future-payment-data";
+import { paymentDeadlineIn, paymentUrl } from "@/lib/future-payments";
+import { employmentToday } from "@/lib/workers";
 import { markActivityRead } from "./actions";
 
 export async function generateMetadata() {
@@ -14,14 +17,21 @@ export async function generateMetadata() {
 }
 
 export default async function Notifications({ searchParams }: PageProps<"/dashboard/notifications">) {
-  await requireDirector();
+  const actor = await requireFinance();
   const [locale, params] = await Promise.all([getLocale(), searchParams]);
   const t = messages[locale];
   const page = typeof params.page === "string" && /^\d{1,5}$/.test(params.page) ? Math.max(1, Number(params.page)) : 1;
   const size = 30;
   const through = new Date();
-  const events = await activity().find({ createdAt: { $lte: through } }).sort({ _id: -1 })
-    .skip((page - 1) * size).limit(size + 1).toArray();
+  const today = employmentToday();
+  const [events, reminders] = await Promise.all([
+    actor.role === "director" ? activity().find({ createdAt: { $lte: through } }).sort({ _id: -1 })
+      .skip((page - 1) * size).limit(size + 1).toArray() : [],
+    paymentReminders(today),
+  ]);
+  const numericLocale = locale === "uz" ? "uz-Latn-UZ" : "ru-RU";
+  const deadline = new Intl.DateTimeFormat(numericLocale, { dateStyle: "medium", timeZone: "UTC" });
+  const money = financeMoney(numericLocale);
   const date = new Intl.DateTimeFormat(locale === "uz" ? "uz-Latn-UZ" : "ru-RU", {
     dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Tashkent",
   });
@@ -35,6 +45,19 @@ export default async function Notifications({ searchParams }: PageProps<"/dashbo
           <button className="button-secondary" type="submit">{t.markAllRead}</button>
         </form>}
       </header>
+      {reminders.length > 0 && <section aria-labelledby="payment-reminders-heading" className="payment-reminders">
+        <h2 id="payment-reminders-heading" className="finance-section-title">{t.paymentReminders}</h2>
+        <ul className="activity-list">{reminders.map((item) => {
+          const template = item.dueDate === paymentDeadlineIn(today, 3) ? t.paymentReminderThree : t.paymentReminderSoon;
+          const values = { amount: money(BigInt(item.amount.toString())), purpose: item.purpose, date: deadline.format(new Date(item.dueDate)) };
+          return <li key={item._id}>
+            <p>{template.replace(/\{(amount|purpose|date)\}/g, (_, key: keyof typeof values) => values[key])}</p>
+            <Link className="text-link" href={paymentUrl(undefined, item._id)}>{t.futurePayments}</Link>
+          </li>;
+        })}</ul>
+        {reminders.length === 30 && <Link className="text-link" href={paymentUrl({ page: 1, status: "paymentPlanned",
+          q: "", category: "", min: "", max: "", from: today, to: paymentDeadlineIn(today, 3) })}>{t.futurePayments}</Link>}
+      </section>}
       {events.length ? <ul className="activity-list">
         {events.slice(0, size).map((event) => <li key={event._id.toHexString()}>
           <div>
@@ -51,8 +74,8 @@ export default async function Notifications({ searchParams }: PageProps<"/dashbo
             </Link>
           </div>
         </li>)}
-      </ul> : <div className="workers-empty"><Bell aria-hidden="true" /><p>{t.noActivity}</p></div>}
-      {(page > 1 || events.length > size) && <nav className="records-pagination" aria-label={t.page}>
+      </ul> : reminders.length === 0 && <div className="workers-empty"><Bell aria-hidden="true" /><p>{t.noActivity}</p></div>}
+      {(actor.role === "director" && (page > 1 || events.length > size)) && <nav className="records-pagination" aria-label={t.page}>
         {page > 1 && <Link href={`?page=${page - 1}`} className="button-link button-secondary">{t.previous}</Link>}
         <span>{t.page} {page}</span>
         {events.length > size && <Link href={`?page=${page + 1}`} className="button-link button-secondary">{t.next}</Link>}

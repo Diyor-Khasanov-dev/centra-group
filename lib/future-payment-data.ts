@@ -1,0 +1,60 @@
+import "server-only";
+
+import { Decimal128, type Filter } from "mongodb";
+import { getDatabase } from "./database";
+import { paymentAmountBound, paymentDeadlineIn, type PaymentQuery } from "./future-payments";
+
+export type FuturePayment = {
+  _id: string;
+  purpose: string;
+  payee: string;
+  category: string;
+  dueDate: string;
+  amount: Decimal128;
+  registeredDate?: string;
+  owner: string;
+  revision: number;
+  createdAt: Date;
+  updatedAt: Date;
+  deletedAt?: Date;
+};
+
+export const activePayments = { deletedAt: { $exists: false } } as const;
+
+export function futurePayments() {
+  return getDatabase().collection<FuturePayment>("future_payments");
+}
+
+export function findPayments(query: PaymentQuery, today: string) {
+  const conditions: Filter<FuturePayment>[] = [activePayments];
+  if (query.status === "paymentRegistered") conditions.push({ registeredDate: { $exists: true } });
+  if (query.status === "paymentPlanned" || query.status === "paymentOverdue") {
+    conditions.push({ registeredDate: { $exists: false }, dueDate: query.status === "paymentPlanned" ? { $gte: today } : { $lt: today } });
+  }
+  if (query.from || query.to) conditions.push({
+    dueDate: { ...(query.from ? { $gte: query.from } : {}), ...(query.to ? { $lte: query.to } : {}) },
+  });
+  const min = paymentAmountBound(query.min), max = paymentAmountBound(query.max);
+  if (min !== null || max !== null) conditions.push({ amount: {
+    ...(min === null ? {} : { $gte: Decimal128.fromString(min.toString()) }),
+    ...(max === null ? {} : { $lte: Decimal128.fromString(max.toString()) }),
+  } });
+  if (query.category) conditions.push({ category: query.category });
+  if (query.q) {
+    const literal = new RegExp(query.q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i");
+    conditions.push({ $or: [{ purpose: literal }, { payee: literal }] });
+  }
+  return futurePayments().find({ $and: conditions }).sort({ dueDate: 1, _id: 1 });
+}
+
+function reminderFilter(today: string): Filter<FuturePayment> {
+  return { ...activePayments, registeredDate: { $exists: false }, dueDate: { $gte: today, $lte: paymentDeadlineIn(today, 3) } };
+}
+
+export function paymentReminders(today: string) {
+  return futurePayments().find(reminderFilter(today)).sort({ dueDate: 1, _id: 1 }).limit(30).toArray();
+}
+
+export function countPaymentReminders(today: string) {
+  return futurePayments().countDocuments(reminderFilter(today), { limit: 100 });
+}

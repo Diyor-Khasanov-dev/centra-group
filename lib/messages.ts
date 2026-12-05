@@ -1,5 +1,18 @@
 export const messages = {
   ru: {
+    futurePayments: "Будущие платежи", futurePaymentsDescription: "План платежей, сроки и даты фактической оплаты. Суммы в UZS.",
+    paymentPurpose: "Назначение", paymentPayee: "Получатель платежа", paymentCategory: "Категория", paymentDeadline: "Срок оплаты",
+    paymentPlanned: "Запланирован", paymentOverdue: "Просрочен", paymentRegistered: "Оплачен", paymentAllStatuses: "Все статусы",
+    paymentSearch: "Назначение или получатель", paymentAmountFrom: "Сумма от", paymentAmountTo: "Сумма до",
+    paymentAdd: "Добавить платёж", paymentEdit: "Изменить платёж", paymentDelete: "Удалить платёж", paymentRegister: "Отметить оплату",
+    paymentActualDate: "Дата фактической оплаты", paymentEmpty: "Платежи не найдены.",
+    paymentChanged: "Платёж изменился или у вас нет доступа к нему. Откройте запись заново.",
+    paymentRegisterHelp: "Отметка сохраняет дату оплаты в плане. При необходимости внесите расход отдельно в Финансах.",
+    paymentDeletePrompt: "Удалить этот платёж из плана?",
+    paymentReminders: "Ближайшие платежи",
+    paymentReminderThree: "Платёж {amount} за «{purpose}» предстоит через три дня. Срок оплаты: {date}.",
+    paymentReminderSoon: "Предстоит платёж {amount} за «{purpose}». Срок оплаты: {date}.",
+
     other: "Прочее", totalIncome: "Всего доходов", totalExpense: "Всего расходов", totalBalance: "Итоговый остаток",
     debts: "Наши долги", debtsDescription: "Задолженность перед кредиторами и платежи по ней в UZS.",
     creditor: "Кредитор", debtPurpose: "Товар или назначение долга", debtAmount: "Сумма долга",
@@ -134,6 +147,19 @@ export const messages = {
     unavailable: "Страница недоступна", goHome: "На главную", retry: "Повторить",
   },
   uz: {
+    futurePayments: "Kelgusi to‘lovlar", futurePaymentsDescription: "To‘lov rejalari, muddatlari va amaldagi to‘lov sanalari. Summalar UZSda.",
+    paymentPurpose: "To‘lov maqsadi", paymentPayee: "To‘lov oluvchi", paymentCategory: "Toifa", paymentDeadline: "To‘lov muddati",
+    paymentPlanned: "Rejalashtirilgan", paymentOverdue: "Muddati o‘tgan", paymentRegistered: "To‘langan", paymentAllStatuses: "Barcha holatlar",
+    paymentSearch: "To‘lov maqsadi yoki oluvchisi", paymentAmountFrom: "Summa dan", paymentAmountTo: "Summa gacha",
+    paymentAdd: "To‘lov qo‘shish", paymentEdit: "To‘lovni tahrirlash", paymentDelete: "To‘lovni o‘chirish", paymentRegister: "To‘langan deb belgilash",
+    paymentActualDate: "Haqiqiy to‘lov sanasi", paymentEmpty: "To‘lovlar topilmadi.",
+    paymentChanged: "To‘lov o‘zgardi yoki unga kirish huquqingiz yo‘q. Yozuvni qayta oching.",
+    paymentRegisterHelp: "Belgi rejada to‘lov sanasini saqlaydi. Zarur bo‘lsa, chiqimni Moliyada alohida yozing.",
+    paymentDeletePrompt: "Bu to‘lov rejadan o‘chirilsinmi?",
+    paymentReminders: "Yaqin to‘lovlar",
+    paymentReminderThree: "«{purpose}» uchun {amount} to‘lov uch kundan keyin amalga oshirilishi kerak. To‘lov muddati: {date}.",
+    paymentReminderSoon: "«{purpose}» uchun {amount} to‘lov kutilmoqda. To‘lov muddati: {date}.",
+
     other: "Boshqa", totalIncome: "Jami kirim", totalExpense: "Jami chiqim", totalBalance: "Yakuniy qoldiq",
     debts: "Qarzlarimiz", debtsDescription: "Kreditorlar oldidagi qarzlar va ular bo‘yicha to‘lovlar UZSda.",
     creditor: "Kreditor", debtPurpose: "Mahsulot yoki qarz maqsadi", debtAmount: "Qarz summasi",

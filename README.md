@@ -61,6 +61,12 @@ Accountants register debts in UZS and enter their payments. The director can vie
 
 Posting a payment writes one linked Finance expense for the full amount and updates the debt in the same transaction. The remainder and excess payment are shown separately. The Finance editor excludes linked payments so the ledger stays consistent with the debt. Deleting a debt archives it and preserves posted expenses. Paid archives can still be opened from their Finance entries.
 
+## Future payments
+
+Directors and accountants share one UZS schedule. Accountants create entries and may edit, register, or delete entries they created. Edits use a revision check. Directors can view and filter the schedule. This workflow has no approval actions. Accountant Excel exports stream all rows matching the active filters.
+
+The notification bell and inbox show in-app reminders starting three calendar days before the deadline in Asia/Tashkent. They remain visible through the deadline until marked paid. A payment’s registration records its actual date in the schedule. Ledger expenses are recorded separately.
+
 ## Developer map and checks
 
 - `app/dashboard/` contains role dashboards, feature routes, and server actions. `app/api/` includes private invoice delivery and badge counts.
