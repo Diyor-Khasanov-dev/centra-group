@@ -1,3 +1,4 @@
+import { FilterPanel } from "@/app/ui/table-controls";
 import { randomUUID } from "node:crypto";
 import { ArrowDownLeft, ArrowUpRight, ChevronRight, Download, Plus, Upload, WalletCards } from "lucide-react";
 import Link from "next/link";
@@ -110,10 +111,11 @@ export default async function FinancePage({ searchParams }: PageProps<"/dashboar
         </div>
       </section>
       <section aria-labelledby="finance-entries-heading">
-        <h2 id="finance-entries-heading" className="finance-section-title">{t.filterEntries}</h2>
-        <FinanceFilters key={financeUrl({ ...query, page: 1, period: "all" })} query={query} locale={locale} />
+        <FilterPanel label={t.filterEntries} activeLabel={(query.kind || query.method || query.start || query.end || query.sort !== "newest") ? t.filtersActive : undefined}>
+          <FinanceFilters key={financeUrl({ ...query, page: 1, period: "all" })} query={query} locale={locale} />
+        </FilterPanel>
         {query.start && query.end && query.start > query.end && <p className="form-error" role="alert">{t.invalidDateRange}</p>}
-        <h2 className="finance-section-title">{t.operationHistory}</h2>
+        <h2 id="finance-entries-heading" className="finance-section-title">{t.operationHistory}</h2>
         {entries.length ? (
           <div className="records-table-wrap" role="region" aria-label={t.entries} tabIndex={0}>
             <table className="records-table finance-table" role="table">

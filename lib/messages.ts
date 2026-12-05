@@ -29,6 +29,8 @@ export const messages = {
     confirmDebtDelete: "Удалить долг из списка? Ранее проведённые платежи останутся в финансах.",
     archivedDebt: "Долг удалён из списка. Проведённые платежи сохранены в финансах.",
     moreNavigation: "Ещё",
+    tableFilters: "Фильтры",
+    filtersActive: "Применены",
 
     accountantOverview: "Рабочий стол бухгалтера", supplierOverview: "Рабочий стол снабженца",
     monthlyOverview: "Итоги за месяц", monthlyNet: "Чистый итог", recentFinance: "Последние операции", quickActions: "Быстрые действия",
@@ -178,6 +180,8 @@ export const messages = {
     confirmDebtDelete: "Qarz ro‘yxatdan o‘chirilsinmi? Avvalgi to‘lovlar moliyada saqlanadi.",
     archivedDebt: "Qarz ro‘yxatdan o‘chirildi. O‘tkazilgan to‘lovlar moliyada saqlangan.",
     moreNavigation: "Yana",
+    tableFilters: "Filtrlar",
+    filtersActive: "Qo‘llangan",
 
     accountantOverview: "Buxgalter ish stoli", supplierOverview: "Ta’minotchi ish stoli",
     monthlyOverview: "Oylik natijalar", monthlyNet: "Sof natija", recentFinance: "So‘nggi operatsiyalar", quickActions: "Tezkor amallar",

@@ -1,4 +1,4 @@
-import { ExcelLink, TableChoices } from "@/app/ui/table-controls";
+import { ExcelLink, FilterPanel, TableChoices } from "@/app/ui/table-controls";
 import { tableUrl } from "@/lib/table-query";
 import { ChevronRight, Plus, UsersRound } from "lucide-react";
 import Link from "next/link";
@@ -53,7 +53,9 @@ export default async function WorkersPage({ searchParams }: PageProps<"/dashboar
         </div>
       </header>
       {(workers.length > 0 || filtered) && (
-        <WorkerFilters key={workerListUrl({ ...query, page: 1 })} locale={locale} query={query} />
+        <FilterPanel label={t.tableFilters} activeLabel={(query.q || query.role || query.status) ? t.filtersActive : undefined}>
+          <WorkerFilters key={workerListUrl({ ...query, page: 1 })} locale={locale} query={query} />
+        </FilterPanel>
       )}
       <TableChoices label={t.sort} options={workerOrders.map((order) => ({
         label: t[order], href: workerListUrl({ ...query, order, page: 1 }), active: (query.order ?? "name") === order,
