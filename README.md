@@ -73,9 +73,13 @@ The notification bell and inbox show in-app reminders starting three calendar da
 
 Every table in the dashboard has a sort control and an Excel export. Exports include all matching rows in the displayed order across pages. Clearing filters exports the full set that the signed-in role can view. Finance, Debts, and Future Payments exports are available to directors and accountants. Workers export is director-only. Warehouse and product movements exports are available to warehousemen, accountants, and directors. Suppliers export their own supplies, and warehousemen export their assigned supplies. Requests exports are available to all staff.
 
+## HTTP reference and health
+
+Open `/api/docs` on the deployed host for the HTML reference to the existing GET routes. Use `GET /api/health` for monitoring. It returns JSON with a UTC timestamp, HTTP 200 when the application can ping MongoDB, and HTTP 503 when that check fails. The check runs on each request and covers MongoDB connectivity.
+
 ## Developer map and checks
 
-- `app/dashboard/` contains role dashboards, feature routes, and server actions. `app/api/` includes private invoice delivery and badge counts.
+- `app/dashboard/` contains role dashboards, feature routes, and server actions. `app/api/` includes public health and documentation routes, private invoice delivery, and badge counts.
 - `lib/` contains authorization, MongoDB access, stock and finance logic, spreadsheet parsing, and Russian and Uzbek messages.
 - `app/ui/` contains shared dropdowns and route-backed dialogs. `app/globals.css` contains responsive portal styles.
 
