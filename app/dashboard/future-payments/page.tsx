@@ -1,4 +1,4 @@
-import { TableChoices } from "@/app/ui/table-controls";
+import { FilterPanel, TableChoices } from "@/app/ui/table-controls";
 import { randomUUID } from "node:crypto";
 import { CalendarClock, Download, Plus } from "lucide-react";
 import Link from "next/link";
@@ -62,7 +62,9 @@ export default async function FuturePaymentsPage({ searchParams }: PageProps<"/d
           </Link>}
         </div>
       </header>
-      <PaymentFilters key={paymentUrl({ ...query, page: 1 })} locale={locale} query={query} />
+      <FilterPanel label={t.tableFilters} activeLabel={(query.q || query.category || query.status || query.method || query.from || query.to || query.min || query.max) ? t.filtersActive : undefined}>
+        <PaymentFilters key={paymentUrl({ ...query, page: 1 })} locale={locale} query={query} />
+      </FilterPanel>
       <TableChoices label={t.sort} options={futurePaymentOrders.map((order) => ({
         label: t[order], href: paymentUrl({ ...query, order, page: 1 }), active: (query.order ?? "deadlineAscending") === order,
       }))} />

@@ -55,14 +55,12 @@ export function DashboardShell({ children, locale, role, fullName, languageSwitc
     if (label === "warehouse") return canViewWarehouse(role);
     return true;
   });
-  const mobileInTopbar = (href: string) => role === "director" && href === requestsPath;
   const overflow = links.filter(({ label }) =>
-    (role === "director" && (label === "workers" || label === "supply" || label === "futurePayments")) ||
+    (role === "director" && (label === "workers" || label === "supply" || label === "futurePayments" || label === "requests")) ||
     (role === "accountant" && (label === "supply" || label === "requests" || label === "futurePayments")));
-  const mobileHidden = (href: string) => mobileInTopbar(href) || overflow.some((item) => item.href === href);
+  const mobileHidden = (href: string) => overflow.some((item) => item.href === href);
   const mobileLinks = links.filter(({ href }) => !mobileHidden(href));
-  const mobileLinkCount = mobileLinks.length + Number(overflow.length > 0);
-  const sideSlots = mobileLinkCount === 3 ? [2, 4] : [1, 2, 4, 5];
+  const sideSlots = mobileLinks.length === 3 ? [1, 4] : [1, 2, 4];
   const secondary = mobileLinks.filter(({ href }) => href !== primary);
   const more = useRef<HTMLDetailsElement>(null);
   const SectionIcon = pathname === notificationsPath ? Bell
@@ -83,10 +81,6 @@ export function DashboardShell({ children, locale, role, fullName, languageSwitc
         </div>
         <div className="topbar-actions">
           {languageSwitch}
-          {role === "director" && <Link href={requestsPath} className="topbar-control mobile-requests" aria-label={t.requests}
-            title={t.requests} aria-current={pathname === requestsPath ? "page" : undefined}>
-            <ClipboardList size={18} aria-hidden="true" />
-          </Link>}
           {canViewFinance(role) && <Link href={notificationsPath} className="topbar-control topbar-notifications"
             aria-label={t.notifications} aria-describedby="finance-activity-count" title={t.notifications} aria-current={pathname === notificationsPath ? "page" : undefined}>
             <Bell size={19} aria-hidden="true" />
@@ -96,11 +90,9 @@ export function DashboardShell({ children, locale, role, fullName, languageSwitc
             aria-current={pathname === "/dashboard/settings" ? "page" : undefined}>
             <UserRound size={19} aria-hidden="true" />
           </Link> : <WorkerProfile name={fullName ?? t[role]} label={t.profile} />}
-          <button type="submit" form="dashboard-sign-out" className="topbar-control mobile-sign-out" disabled={signingOut}
-            title={t.signOut} aria-label={t.signOut}><LogOut size={18} aria-hidden="true" /></button>
         </div>
       </header>
-      <aside className="dashboard-sidebar" data-link-count={mobileLinkCount} aria-label={t.sidebar}>
+      <aside className="dashboard-sidebar" aria-label={t.sidebar}>
         <div className="sidebar-header">
           <Link href={role === "director" ? financePath : "/dashboard"} aria-label={t.home} className="brand sidebar-brand">
             <Image src="/brand/dargoh-wordmark.svg" className="sidebar-wordmark" alt="" width={145} height={42} />
@@ -127,7 +119,7 @@ export function DashboardShell({ children, locale, role, fullName, languageSwitc
                 <span className="sidebar-label">{t[label]}</span>
               </Link>
             ))}
-            {overflow.length > 0 && <details className="mobile-nav-more" ref={more}
+            <details className="mobile-nav-more" ref={more}
               onBlur={(event) => {
                 if (!event.currentTarget.contains(event.relatedTarget)) event.currentTarget.open = false;
               }}
@@ -146,8 +138,11 @@ export function DashboardShell({ children, locale, role, fullName, languageSwitc
                   onClick={() => { if (more.current) more.current.open = false; }}>
                   <Icon aria-hidden="true" />{t[label]}
                 </Link>)}
+                <button type="submit" form="dashboard-sign-out" disabled={signingOut}>
+                  <LogOut aria-hidden="true" />{signingOut ? t.signingOut : t.signOut}
+                </button>
               </div>
-            </details>}
+            </details>
           </nav>
           <div className="sidebar-footer">
             <form id="dashboard-sign-out" action={action}>

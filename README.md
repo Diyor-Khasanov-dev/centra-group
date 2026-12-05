@@ -2,6 +2,8 @@
 
 Private operations portal for finance, warehouse, procurement, and director approvals. The interface supports Russian and Uzbek. The app uses Next.js App Router and TypeScript, MongoDB for records and transactions, Cloudflare R2 for private invoice images, and ExcelJS for spreadsheets.
 
+The [design system](design.md) documents layouts, interaction patterns, accessibility, and brand tokens.
+
 ## Quick start
 
 Use Node.js 24, npm, and a MongoDB replica set or Atlas. Finance and warehouse activity, supply verification, and approved changes use MongoDB transactions.
