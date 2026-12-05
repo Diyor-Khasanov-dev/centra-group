@@ -2,7 +2,7 @@
 
 import { Decimal128, MongoServerError } from "mongodb";
 import { revalidatePath } from "next/cache";
-import { redirect } from "next/navigation";
+import { completeMutation } from "@/lib/mutation-result";
 import { recordActivity } from "@/lib/activity";
 import { databaseTransaction } from "@/lib/database";
 import { activePayments, futurePayments } from "@/lib/future-payment-data";
@@ -25,7 +25,7 @@ function complete(query: PaymentQuery, id?: string): never {
   revalidatePath("/dashboard/notifications");
   revalidatePath(financePath);
   revalidatePath("/dashboard");
-  redirect(paymentUrl(parsePaymentQuery({ ...query, page: String(query.page) }), id));
+  completeMutation(paymentUrl(parsePaymentQuery({ ...query, page: String(query.page) }), id));
 }
 
 export async function saveFuturePayment(query: PaymentQuery, _previous: State, form: FormData): Promise<State> {

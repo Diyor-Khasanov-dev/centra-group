@@ -47,7 +47,11 @@ export function listDebts(query: DebtQuery, size: number) {
   return findDebts(query).skip((query.page - 1) * size).limit(size + 1).toArray();
 }
 
-export function debtPayments(id: string) {
+export function findDebtPayments(id: string) {
   return financeEntries().find({ debtId: id, ...financeVisible },
-    { projection: { amount: 1, date: 1, method: 1 } }).sort({ date: -1, _id: -1 }).limit(25).toArray();
+    { projection: { amount: 1, date: 1, method: 1 } }).sort({ date: -1, _id: -1 });
+}
+
+export function debtPayments(id: string) {
+  return findDebtPayments(id).limit(25).toArray();
 }

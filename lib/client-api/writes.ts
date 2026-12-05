@@ -1,0 +1,108 @@
+import "server-only";
+
+import { decideApproval, requestApproval } from "@/app/dashboard/approvals/actions";
+import { deleteDebt, payDebt, saveDebt } from "@/app/dashboard/debts/actions";
+import { deleteEntry, saveEntry } from "@/app/dashboard/finance/actions";
+import { importWorkbook } from "@/app/dashboard/finance/excel-action";
+import { manageFuturePayment, saveFuturePayment } from "@/app/dashboard/future-payments/actions";
+import { markActivityRead } from "@/app/dashboard/notifications/actions";
+import { deleteRequest, saveRequest } from "@/app/dashboard/requests/actions";
+import { updateProfile } from "@/app/dashboard/settings/actions";
+import { deleteSupply, saveSupply, verifySupply } from "@/app/dashboard/supply/actions";
+import { changeMovement, createMovement, deleteProduct, saveProduct, saveStockMinimum } from "@/app/dashboard/warehouse/actions";
+import { manageWorker, saveWorker } from "@/app/dashboard/workers/actions";
+import type { ApprovalTarget } from "../approvals";
+import { parsePaymentQuery } from "../future-payments";
+import { readFields, readJson } from "./body";
+import { accountants, ApiError, directors, requireRole, staff, suppliers, warehousemen, type ApiInput, type Endpoint } from "./contract";
+
+type FormAction = (form: FormData) => Promise<unknown>;
+
+function write(path: string, roles: Endpoint["roles"], description: string, example: string, action: FormAction,
+  upload?: "invoice" | "workbook"): Endpoint {
+  return { path, method: "POST", roles, description, example, run: async ({ request }) => action(await readFields(request, upload)) };
+}
+
+const paymentQuery = parsePaymentQuery({});
+const id = "11111111-1111-4111-8111-111111111111";
+const reference = JSON.stringify({ id, revision: 0 });
+const destination = { block: "A", floor: "2", recipient: "Worker Full Name" };
+const money = { amount: "150000.00", date: "2026-12-05", method: "cash" };
+
+async function submitApproval({ request, account }: ApiInput) {
+  const data = await readJson(request);
+  const roleByScope = new Map<unknown, readonly ("accountant" | "supplier" | "warehouseman")[]>([
+    ["finance", accountants], ["debt", accountants], ["supply", suppliers],
+    ["movement", warehousemen], ["product", warehousemen], ["request", warehousemen],
+  ]);
+  const roles = roleByScope.get(data.scope);
+  if (!roles || typeof data.id !== "string" || typeof data.revision !== "number" ||
+      (data.operation !== "edit" && data.operation !== "delete") ||
+      (data.scope === "movement" && typeof data.productId !== "string")) throw new ApiError(400, "checkFields");
+
+  requireRole(account.role, roles);
+  return requestApproval({
+    id: data.id, revision: data.revision, operation: data.operation, scope: data.scope,
+    ...(data.scope === "movement" ? { productId: data.productId } : {}),
+  } as ApprovalTarget);
+}
+
+export const writes: readonly Endpoint[] = [
+  write("finance/save", accountants, "Create a ledger entry. Include revision to edit with approval. For USD include usdRate, the UZS price of one USD.",
+    JSON.stringify({ id, ...money, name: "Materials", kind: "expense", currency: "UZS", counterparty: "Supplier" }), f => saveEntry({}, f)),
+  write("finance/delete", accountants, "Delete a ledger entry with approval. Linked debt and scheduled expenses are managed through their original workflows.", reference, f => deleteEntry({}, f)),
+  write("finance/import", accountants, "Import an Excel workbook atomically. Duplicate workbooks are rejected. Limit 512 KiB and 1,000 rows.",
+    "multipart/form-data: workbook=@finance.xlsx", f => importWorkbook({}, f), "workbook"),
+  write("debts/save", accountants, "Create a debt in UZS. Include revision to edit with approval.", JSON.stringify({ id, creditor: "Supplier", purpose: "Materials", amount: money.amount, date: money.date }), f => saveDebt({}, f)),
+  write("debts/pay", accountants, "Post a payment as a finance expense. Use a new paymentId for each payment and reuse it on retry. Excess remains visible as overpayment.",
+    JSON.stringify({ id, paymentId: "22222222-2222-4222-8222-222222222222", ...money }), f => payDebt({}, f)),
+  write("debts/delete", accountants, "Archive a debt with approval. Posted payments remain in Finance.", reference, f => deleteDebt({}, f)),
+  write("future-payments/save", accountants, "Schedule a payment or update an owned, unregistered payment by including revision.",
+    JSON.stringify({ id, purpose: "Rent", payee: "Landlord", category: "Rent", dueDate: "2026-12-10", amount: money.amount, method: "transfer" }), f => saveFuturePayment(paymentQuery, {}, f)),
+  write("future-payments/register", accountants, "Register an owned payment and atomically post the expense.",
+    JSON.stringify({ id, revision: 0, registeredDate: money.date, method: "transfer" }), f => manageFuturePayment(paymentQuery, "register", {}, f)),
+  write("future-payments/delete", accountants, "Delete an owned payment before it is registered.", reference, f => manageFuturePayment(paymentQuery, "delete", {}, f)),
+  write("warehouse/movements/create", warehousemen, "Receive or issue stock. Issues require block, floor and recipient. Use conversionUnit and factor when entering a different unit from stock.",
+    JSON.stringify({ movementId: id, name: "Cement", kind: "issue", unit: "kg", quantity: "25.5", ...destination }), f => createMovement({}, f)),
+  write("warehouse/movements/change", warehousemen, "Update or remove a movement with approval. Use the enclosing product id and revision. An update includes kind, unit, quantity and any required destination or conversion.",
+    JSON.stringify({ id, revision: 2, movementId: "22222222-2222-4222-8222-222222222222", operation: "remove" }), f => changeMovement({}, f)),
+  write("warehouse/products/rename", warehousemen, "Rename a product with approval.", JSON.stringify({ id, revision: 0, name: "Cement" }), f => saveProduct({}, f)),
+  write("warehouse/products/delete", warehousemen, "Delete a product with no movements and with approval.", reference, f => deleteProduct({}, f)),
+  write("warehouse/products/minimum", directors, "Set the minimum in the product's unit. Pass the previous stored threshold, or an empty string if unset.",
+    JSON.stringify({ id, previousMinimum: "", threshold: "5" }), f => saveStockMinimum({}, f)),
+  write("requests/save", warehousemen, "Create a request. Include revision to edit with approval. A request does not modify stock.",
+    JSON.stringify({ id, product: "Cement", unit: "kg", quantity: "25", ...destination, note: "For repairs" }), f => saveRequest({}, f)),
+  write("requests/delete", warehousemen, "Delete a warehouse request with approval.", reference, f => deleteRequest({}, f)),
+  write("supply/save", suppliers, "Create a supply expense and attach a JPEG, PNG or WebP up to 4 MiB. Send the assigned warehouseman's id as recipient. Editing with revision requires approval and may keep the existing invoice.",
+    `multipart/form-data: id=${id}, date=${money.date}, product=Cement, unit=kg, quantity=25, price=2500, from=Merchant, recipient=<worker-id>, invoice=@invoice.jpg`, f => saveSupply({}, f), "invoice"),
+  write("supply/delete", suppliers, "Delete an owned supply with approval. A linked receipt is reversed if stock allows.", reference, f => deleteSupply({}, f)),
+  write("supply/verify", warehousemen, "Verify an assigned supply and post one receipt. Include conversionUnit and factor when required.", reference, f => verifySupply({}, f)),
+  write("workers/save", directors, "Create or update a worker. For update include id and revision; password may be omitted. Pass ongoing as on, or supply endDate.",
+    JSON.stringify({ fullName: "Worker Full Name", username: "worker", password: "replace-with-unique-password", role: "warehouseman", startDate: money.date, ongoing: "on" }), f => saveWorker({}, f)),
+  write("workers/manage", directors, "Block, unblock, or delete a worker. Access changes invalidate existing sessions.",
+    JSON.stringify({ id, revision: 0, operation: "block" }), f => manageWorker({}, f)),
+  write("profile/update", directors, "Update personal details. Send null for an initial profile revision and empty password and confirmation to keep the password. Credentials changes require a new API login.",
+    JSON.stringify({ revision: null, fullName: "Director Name", username: "director", currentPassword: "current-password", password: "", confirmation: "" }),
+    f => {
+      const value = f.get("revision");
+      if (value !== "" && (typeof value !== "string" || !/^\d+$/.test(value) || !Number.isSafeInteger(Number(value)))) throw new ApiError(400, "checkFields");
+      return updateProfile(value === "" ? null : Number(value), {}, f);
+    }),
+  { method: "POST", path: "approvals/request", roles: staff, description: "Request permission for your role's edit or delete. Scope is finance, debt, supply, request, product, or movement. For movement include productId and use the product revision.",
+    example: JSON.stringify({ scope: "finance", id, revision: 0, operation: "edit" }), run: submitApproval },
+  write("approvals/decide", directors, "Approve or reject a pending request. Use the opaque _id returned by the approvals list.",
+    JSON.stringify({ id: "<approval-id>", decision: "approved" }), async f => {
+      const key = f.get("id");
+      if (typeof key !== "string" || !key || key.length > 500 || !["approved", "rejected"].some(value => value === f.get("decision"))) {
+        throw new ApiError(400, "checkFields");
+      }
+      await decideApproval(f);
+    }),
+  write("notifications/read", directors, "Mark director activity as read through an inclusive UTC timestamp.", '{"through":"2026-12-05T09:00:00.000Z"}', async f => {
+      const through = f.get("through");
+      if (typeof through !== "string" || !Number.isFinite(Date.parse(through)) || Date.parse(through) > Date.now()) {
+        throw new ApiError(400, "checkFields");
+      }
+      await markActivityRead(f);
+    }),
+];

@@ -2,7 +2,7 @@
 
 import { MongoServerError } from "mongodb";
 import { revalidatePath } from "next/cache";
-import { redirect } from "next/navigation";
+import { completeMutation } from "@/lib/mutation-result";
 import { recordActivity } from "@/lib/activity";
 import { approvalStatus, approvedMutation } from "@/lib/approval-data";
 import { parseAmount } from "@/lib/finance";
@@ -33,7 +33,7 @@ function complete(form: FormData): never {
   revalidatePath(warehousePath, "layout");
   revalidatePath("/dashboard");
   const page = text(form, "page");
-  redirect(supplyUrl(/^\d{1,5}$/.test(page) ? Math.max(1, Number(page)) : 1));
+  completeMutation(supplyUrl(/^\d{1,5}$/.test(page) ? Math.max(1, Number(page)) : 1));
 }
 
 export async function saveSupply(_previous: State, form: FormData): Promise<State> {

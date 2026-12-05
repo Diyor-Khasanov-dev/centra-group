@@ -2,7 +2,7 @@
 
 import { Decimal128, MongoServerError } from "mongodb";
 import { revalidatePath } from "next/cache";
-import { redirect } from "next/navigation";
+import { completeMutation } from "@/lib/mutation-result";
 import { recordActivity } from "@/lib/activity";
 import { approvedMutation } from "@/lib/approval-data";
 import { approvalsPath } from "@/lib/approvals";
@@ -32,7 +32,7 @@ function complete(form: FormData, id?: string): never {
   revalidatePath(financePath);
   revalidatePath(approvalsPath);
   revalidatePath("/dashboard");
-  redirect(debtUrl(parseDebtQuery({ page: form.get("page"), status: form.get("status"), q: form.get("q"), order: form.get("order") }), id));
+  completeMutation(debtUrl(parseDebtQuery({ page: form.get("page"), status: form.get("status"), q: form.get("q"), order: form.get("order") }), id));
 }
 
 export async function saveDebt(_previous: State, form: FormData): Promise<State> {

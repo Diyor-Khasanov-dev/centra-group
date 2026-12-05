@@ -5,7 +5,7 @@ import { databaseTransaction } from "@/lib/database";
 import { approvedMutation } from "@/lib/approval-data";
 import { Decimal128, MongoServerError } from "mongodb";
 import { revalidatePath } from "next/cache";
-import { redirect } from "next/navigation";
+import { completeMutation } from "@/lib/mutation-result";
 import { financeEditable, financeEntries, requireAccountant } from "@/lib/finance-data";
 import { currencies, entryKinds, financePath, financeUrl, parseAmount, parseFinanceQuery, parseRate, paymentMethods } from "@/lib/finance";
 import type { MessageKey } from "@/lib/messages";
@@ -81,7 +81,7 @@ export async function saveEntry(_previous: State, form: FormData): Promise<State
   }
 
   revalidatePath(financePath);
-  redirect(returnUrl(form));
+  completeMutation(returnUrl(form));
 }
 
 export async function deleteEntry(_previous: State, form: FormData): Promise<State> {
@@ -106,5 +106,5 @@ export async function deleteEntry(_previous: State, form: FormData): Promise<Sta
   }
 
   revalidatePath(financePath);
-  redirect(returnUrl(form));
+  completeMutation(returnUrl(form));
 }

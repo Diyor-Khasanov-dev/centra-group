@@ -73,13 +73,24 @@ The notification bell and inbox show in-app reminders starting three calendar da
 
 Every table in the dashboard has a sort control and an Excel export. Exports include all matching rows in the displayed order across pages. Clearing filters exports the full set that the signed-in role can view. Finance, Debts, and Future Payments exports are available to directors and accountants. Workers export is director-only. Warehouse and product movements exports are available to warehousemen, accountants, and directors. Suppliers export their own supplies, and warehousemen export their assigned supplies. Requests exports are available to all staff.
 
-## HTTP reference and health
+## Backend API for web and mobile
 
-Open `/api/docs` on the deployed host for the HTML reference to the existing GET routes. Use `GET /api/health` for monitoring. It returns JSON with a UTC timestamp, HTTP 200 when the application can ping MongoDB, and HTTP 503 when that check fails. The check runs on each request and covers MongoDB connectivity.
+Open `/api/docs` on the deployed host for the full endpoint reference, role rules, sample requests, filters, upload formats and error responses. `GET /api/health` is public and uncached. It returns HTTP 200 when the backend can ping MongoDB and HTTP 503 if that check fails.
+
+Use the same `https://<project>.vercel.app` origin as the API base URL. Deploy the repository normally to serve both the web portal and the API. For a backend-only Vercel project, set `API_ONLY=1` **before building** and redeploy. The public portal and dashboard URLs then return 404, while `/api/v1/*`, `/api/health`, and `/api/docs` remain available. A custom domain is optional.
+
+1. Send `POST /api/v1/auth/login` with JSON containing `username` and `password`.
+2. Use the returned `accessToken` as `Authorization: Bearer <token>`. Tokens expire after eight hours. Blocked accounts, password changes and logout invalidate access as applicable.
+3. Read `GET /api/v1/profile` to determine the current role. Build the client around the read, write and export operations in the reference. For browser apps, use Bearer requests with cookies omitted. For native apps, store the token in the operating system's secure storage.
+
+Database and Cloudflare R2 credentials live only in the backend deployment. External clients send authorized requests to the API, which reads MongoDB, validates uploads, streams private invoices and enforces the same roles, approval workflow and transactional rules as the portal. Configure the Vercel project with the environment variables from Quick start. Use Atlas or a MongoDB replica set for write workflows. Seed the director from a trusted terminal with the production database settings.
+
+Use a separate fixture database and R2 bucket for previews or staging. To verify a new deployment, check health, sign in with a test account, call the profile endpoint, and test a permitted and forbidden operation. Test invoice upload and download with the deployment's actual private R2 bucket.
 
 ## Developer map and checks
 
-- `app/dashboard/` contains role dashboards, feature routes, and server actions. `app/api/` includes public health and documentation routes, private invoice delivery, and badge counts.
+- `app/dashboard/` contains role dashboards and shared application operations. `app/api/` contains the versioned API, public health and docs, and portal compatibility endpoints.
+- `lib/client-api/` defines endpoint contracts, request limits, dispatch, reads, and writes. The HTTP reference is generated from the endpoint registry.
 - `lib/` contains authorization, MongoDB access, stock and finance logic, spreadsheet parsing, and Russian and Uzbek messages.
 - `app/ui/` contains shared dropdowns and route-backed dialogs. `app/globals.css` contains responsive portal styles.
 

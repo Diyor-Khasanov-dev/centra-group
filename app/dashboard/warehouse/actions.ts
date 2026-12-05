@@ -4,7 +4,7 @@ import { recordActivity } from "@/lib/activity";
 import { approvedMutation } from "@/lib/approval-data";
 import { MongoServerError } from "mongodb";
 import { revalidatePath } from "next/cache";
-import { redirect } from "next/navigation";
+import { completeMutation } from "@/lib/mutation-result";
 import { parseQuantity, stockQuantity, units } from "@/lib/quantity";
 import type { MessageKey } from "@/lib/messages";
 import { ensureProductIndex, requireWarehouseman, warehouseProducts } from "@/lib/warehouse-data";
@@ -58,7 +58,7 @@ export async function saveProduct(_previous: State, form: FormData): Promise<Sta
   }
 
   updateViews();
-  redirect(productUrl(target._id));
+  completeMutation(productUrl(target._id));
 }
 
 export async function saveStockMinimum(_previous: State, form: FormData): Promise<State> {
@@ -88,7 +88,7 @@ export async function saveStockMinimum(_previous: State, form: FormData): Promis
   updateViews();
   revalidatePath(productUrl(id));
   const page = fieldInt(text(form, "page"), 1, 1000) ?? 1;
-  redirect(productUrl(id, undefined, page));
+  completeMutation(productUrl(id, undefined, page));
 }
 
 export async function deleteProduct(_previous: State, form: FormData): Promise<State> {
@@ -110,7 +110,7 @@ export async function deleteProduct(_previous: State, form: FormData): Promise<S
   }
 
   updateViews();
-  redirect(warehousePath);
+  completeMutation(warehousePath);
 }
 
 export async function createMovement(_previous: State, form: FormData): Promise<State> {
@@ -148,7 +148,7 @@ export async function createMovement(_previous: State, form: FormData): Promise<
 
   if (!productId) return { error: "warehouseChanged" };
   updateViews();
-  redirect(productUrl(productId));
+  completeMutation(productUrl(productId));
 }
 
 export async function changeMovement(_previous: State, form: FormData): Promise<State> {
@@ -206,5 +206,5 @@ export async function changeMovement(_previous: State, form: FormData): Promise<
 
   updateViews();
   const page = fieldInt(text(form, "page"), 1, 1000) ?? 1;
-  redirect(productUrl(target._id, undefined, page));
+  completeMutation(productUrl(target._id, undefined, page));
 }
