@@ -28,7 +28,7 @@ export const messages = {
     debtPaymentHelp: "Вся сумма платежа будет записана как расход, включая переплату.",
     confirmDebtDelete: "Удалить долг из списка? Ранее проведённые платежи останутся в финансах.",
     archivedDebt: "Долг удалён из списка. Проведённые платежи сохранены в финансах.",
-    moreNavigation: "Ещё",
+    openNavigation: "Открыть меню",
     tableFilters: "Фильтры",
     filtersActive: "Применены",
 
@@ -179,7 +179,7 @@ export const messages = {
     debtPaymentHelp: "To‘lovning to‘liq summasi, jumladan ortiqcha to‘lov, chiqim sifatida yoziladi.",
     confirmDebtDelete: "Qarz ro‘yxatdan o‘chirilsinmi? Avvalgi to‘lovlar moliyada saqlanadi.",
     archivedDebt: "Qarz ro‘yxatdan o‘chirildi. O‘tkazilgan to‘lovlar moliyada saqlangan.",
-    moreNavigation: "Yana",
+    openNavigation: "Menyuni ochish",
     tableFilters: "Filtrlar",
     filtersActive: "Qo‘llangan",
 
